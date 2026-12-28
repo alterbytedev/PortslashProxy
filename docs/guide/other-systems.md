@@ -38,7 +38,19 @@ bell stay the same.
 
 ## Start the Python service
 
-The short way, with one `.env` for both sides, is in the [README](../../README.md#connect-your-python-service-fastapi).
+The short way, with one `.env` for both sides:
+
+```bash
+# Once, in the root of the project
+echo 'AUTOMATION_URL="http://localhost:8000"' >> .env
+echo "AUTOMATION_SECRET=\"whsec_$(openssl rand -base64 32)\"" >> .env
+(cd services/automation && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt)
+
+# Every time, in a second terminal
+cd services/automation
+set -a; eval "$(grep -E '^(APP_URL|AUTOMATION_SECRET)=' ../../.env)"; set +a
+.venv/bin/uvicorn main:app --port 8000 --reload
+```
 
 You need Python 3.11 or newer. Do this once:
 
