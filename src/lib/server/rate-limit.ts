@@ -45,6 +45,9 @@ export function getClientIdentifier(headers: Headers | undefined): string {
   return address ? (getIP(new Headers({ "x-forwarded-for": address }), {}) ?? address) : "unknown";
 }
 
+/** Hashed: no addresses or emails in this table. */
+const getKey = (action: RateLimitAction, identifier: string) => `${action}:${createHash("sha256").update(identifier).digest("hex")}`;
+
 /**
  * Counts one attempt and says whether it is allowed. One statement, so attempts
  * at the same moment are all counted.
@@ -54,8 +57,7 @@ export async function checkRateLimit(
   identifier: string
 ): Promise<{ allowed: boolean }> {
   const { max, seconds } = RATE_LIMITS[action];
-  // Hashed: no addresses or emails in this table.
-  const key = `${action}:${createHash("sha256").update(identifier).digest("hex")}`;
+  const key = getKey(action, identifier);
 
   const [row] = await prisma.$queryRaw<{ count: number }[]>`
     INSERT INTO "RateLimit" ("key", "count", "resetAt")
@@ -91,6 +93,14 @@ const ASKS_PASSWORD = new Set([
   "/two-factor/generate-backup-codes",
 ]);
 
+const getSessionIdentifier = (headers: Headers | undefined) =>
+  (headers && getSessionCookie(headers, { cookiePrefix: COOKIE_PREFIX })) || getClientIdentifier(headers);
+
+/** After the right password. The dashboard asks for it in every new tab, so without this a busy admin is locked out. */
+export async function forgetPasswordAttempts(headers: Headers): Promise<void> {
+  await prisma.rateLimit.deleteMany({ where: { key: getKey("own-password", getSessionIdentifier(headers)) } });
+}
+
 /**
  * The limit for a Better Auth path, or nothing when the path has none. Runs inside
  * Better Auth, so it counts our forms and direct calls to /api/auth alike.
@@ -114,7 +124,7 @@ export async function checkAuthRateLimit(
   if (path === "/sign-up/email") checks.push(["signup", address]);
   if (path === "/send-verification-email") checks.push(["resend-email", address]);
   if (ASKS_PASSWORD.has(path)) {
-    checks.push(["own-password", (headers && getSessionCookie(headers, { cookiePrefix: COOKIE_PREFIX })) || address]);
+    checks.push(["own-password", getSessionIdentifier(headers)]);
   }
   if (path === "/request-password-reset") checks.push(["forgot-password", address]);
 

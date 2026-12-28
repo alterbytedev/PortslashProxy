@@ -11,6 +11,7 @@ const { counts, prisma, ownAddresses } = vi.hoisted(() => {
       session: {
         findFirst: async ({ where }: { where: { ipAddress: string } }) => (ownAddresses.has(where.ipAddress) ? { id: "s" } : null),
       },
+      rateLimit: { deleteMany: async ({ where }: { where: { key: string } }) => void counts.delete(where.key) },
       $queryRaw: async (_sql: unknown, key: string) => {
         counts.set(key, (counts.get(key) ?? 0) + 1);
         return [{ count: counts.get(key) }];
@@ -26,6 +27,7 @@ import {
   RATE_LIMITS,
   checkApiRateLimit,
   checkAuthRateLimit,
+  forgetPasswordAttempts,
   getClientIdentifier,
 } from "@/lib/server/rate-limit";
 
@@ -58,6 +60,15 @@ describe("getClientIdentifier", () => {
 });
 
 describe("checkAuthRateLimit", () => {
+  it("does not count the right password of someone who is signed in", async () => {
+    const person = from("203.0.113.1");
+    const ask = () => checkAuthRateLimit("/verify-password", person, undefined);
+    for (let i = 0; i < RATE_LIMITS["own-password"].max; i += 1) await ask();
+    expect((await ask()).error).toContain("Too many attempts");
+    await forgetPasswordAttempts(person);
+    expect(await ask()).toEqual({});
+  });
+
   const { max } = RATE_LIMITS.login;
 
   it("stops guessing one account, however the email is written", async () => {
