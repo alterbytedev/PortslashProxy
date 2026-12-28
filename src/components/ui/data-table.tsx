@@ -280,7 +280,7 @@ export function TableFrame<T>({
                       </TableCell>
                     ))}
                     {actions && (
-                      <TableCell label={actionsHeader} className="text-right">
+                      <TableCell label={actionsHeader} className={cn("text-right", listOnPhone && "max-sm:col-span-2 max-sm:px-0")}>
                         <div className="inline-flex gap-1">{actions(item)}</div>
                       </TableCell>
                     )}
