@@ -136,7 +136,7 @@ def show_wizard_link() -> None:
 
 def reset_admin(email: str) -> int:
     """The dashboard owns the accounts, so its own code changes them, as its own user."""
-    command = ["runuser", "-u", "portslash", "--", "env", f"HOME={HOME}/cache", f"PATH={HOME}/node/bin:/usr/bin:/bin", "NODE_ENV=production", "npx", "tsx", "scripts/reset-admin.ts", email]
+    command = ["runuser", "-u", "portslash", "--", "env", f"HOME={HOME}/cache", f"PATH={HOME}/node/bin:/usr/bin:/bin", "NODE_ENV=production", "npm_config_update_notifier=false", "npx", "tsx", "scripts/reset-admin.ts", email]
     return subprocess.run(command, cwd=HOME / "current").returncode
 
 
