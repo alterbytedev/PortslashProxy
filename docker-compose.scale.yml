@@ -1,0 +1,119 @@
+# Several copies of the app behind a load balancer, to try it on your computer:
+#   docker compose -f docker-compose.scale.yml up -d --build --scale app=4
+# Then open http://localhost:8090. Another number of copies, or a new version? Afterwards:
+#   docker compose -f docker-compose.scale.yml restart loadbalancer
+# What your own servers need: docs/guide/several-servers.md
+name: alterbyte-scale
+
+x-app: &app
+  image: alterbyte-scale-app
+  # The secrets in this file are known to everyone. The app refuses them on any address but localhost.
+  env_file: env.development
+  environment: &settings
+    APP_URL: http://localhost:${SCALE_PORT:-8090}
+    DATABASE_URL: postgresql://postgres:postgres@pgbouncer:5432/nextjs_saas
+    DATABASE_DIRECT_URL: postgresql://postgres:postgres@db:5432/nextjs_saas
+    DATABASE_POOL_MAX: 5
+    # The service `migrate` does it once, before any copy starts.
+    MIGRATE_ON_START: "false"
+    CRON_ENABLED: "false"
+  restart: unless-stopped
+  # Time for requests and background tasks that are busy.
+  stop_grace_period: 60s
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    pgbouncer: { condition: service_started }
+
+services:
+  app:
+    <<: *app
+    build: .
+
+  # The timed jobs run in this one only, which gets no visitors.
+  cron:
+    <<: *app
+    environment:
+      <<: *settings
+      CRON_ENABLED: "true"
+
+  migrate:
+    <<: *app
+    command: sh -c "npm run db:deploy && npx prisma db seed"
+    environment:
+      <<: *settings
+      ADMIN_EMAIL: admin@admin.com
+      ADMIN_PASSWORD: admin123
+    restart: "no"
+    depends_on:
+      db: { condition: service_healthy }
+      pgbouncer: { condition: service_started }
+
+  loadbalancer:
+    image: nginx:1.30-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SCALE_PORT:-8090}:80"
+    configs:
+      - source: nginx
+        target: /etc/nginx/conf.d/default.conf
+    depends_on: [app]
+
+  # Lends a few database connections to all copies together.
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.25.1-p0
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      AUTH_TYPE: scram-sha-256
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: 1000
+      DEFAULT_POOL_SIZE: 30
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: nextjs_saas
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d nextjs_saas"]
+      interval: 3s
+      retries: 20
+
+configs:
+  nginx:
+    content: |
+      upstream app {
+        # All copies there are when Nginx starts. A list that changes by itself (`resolve`) drops the
+        # requests that are moving to another copy at that moment.
+        server app:3000;
+      }
+      log_format copies '$$remote_addr "$$request" $$status $$upstream_addr $$request_time';
+      server {
+        listen 80;
+        access_log /dev/stdout copies;
+        client_max_body_size 10m;
+        location / {
+          proxy_pass http://app;
+          proxy_http_version 1.1;
+          proxy_set_header Connection "";
+          proxy_set_header Host $$http_host;
+          proxy_set_header X-Forwarded-Proto $$scheme;
+          # The address of the visitor, never what the visitor says it is: limits on sign-in count on it.
+          proxy_set_header X-Forwarded-For $$remote_addr;
+          proxy_set_header X-Real-IP $$remote_addr;
+          proxy_buffering off;
+          # A copy that is gone: the next one gets the request.
+          proxy_connect_timeout 1s;
+          proxy_read_timeout 300s;
+        }
+      }
+
+volumes:
+  data:

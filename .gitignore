@@ -1,0 +1,64 @@
+# What a tool makes again, what belongs to one person, and secrets.
+# `/` in front: only in the root folder. Without it a folder with that name in src disappears too.
+# tests/unit/repository.test.ts checks this file. The rules: docs/ai/maintainability.md
+
+# Packages
+node_modules
+.venv
+
+# Made by Next.js, Prisma and TypeScript
+/.next
+/.next-live
+/tsconfig.live.json
+/out
+/build
+/dist
+/source-maps.json.gz
+/src/generated
+next-env.d.ts
+*.tsbuildinfo
+
+# Made by tests
+/coverage
+# A list of weak spots is not for everyone: never in git
+/security-reports
+/test-results
+/playwright-report
+/blob-report
+__pycache__
+.pytest_cache
+
+# Secrets. Never commit one, also not for a moment
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Copies of data, logs, things to try
+*.log
+*.dump
+*.sqlite
+*.db
+*.bak
+*.orig
+*.rej
+/tmp
+/backups
+/uploads
+
+# Your computer, editor and AI tools
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea
+.vscode
+.vercel
+.cursor
+.codex
+.mcp.json
+CLAUDE.local.md
+/.claude/*
+!/.claude/skills
+!/.claude/settings.json

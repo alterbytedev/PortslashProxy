@@ -1,0 +1,81 @@
+import { Brand } from "@/components/layout/Brand";
+import { MobileMenu } from "@/components/layout/MobileMenu";
+import { ButtonLink } from "@/components/ui/button-link";
+import { GithubIcon } from "@/components/ui/github-icon";
+import { marketingNavLinks, siteConfig } from "@/config/site";
+import { Container } from "./Section";
+
+interface HeaderProps {
+  signupEnabled: boolean;
+}
+
+export function Header({ signupEnabled }: HeaderProps) {
+  const githubLink = {
+    href: siteConfig.githubUrl,
+    target: "_blank",
+    rel: "noopener noreferrer",
+    variant: "ghost",
+  } as const;
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-border bg-background">
+      <Container className="flex h-14 items-center justify-between gap-4">
+        <Brand href="/home" />
+
+        <nav aria-label="Main" className="hidden items-center md:flex">
+          {marketingNavLinks.map((link) => (
+            <ButtonLink
+              key={link.href}
+              href={link.href}
+              variant="ghost"
+              className="px-2 text-muted-foreground lg:px-3"
+            >
+              {link.label}
+            </ButtonLink>
+          ))}
+        </nav>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="hidden items-center gap-2 md:flex">
+            <ButtonLink {...githubLink} size="icon" className="max-lg:hidden" aria-label="View on GitHub">
+              <GithubIcon className="size-5" />
+            </ButtonLink>
+            <ButtonLink href="/login" variant="ghost">
+              Sign in
+            </ButtonLink>
+          </div>
+          {signupEnabled && (
+            <ButtonLink href="/signup">Create account</ButtonLink>
+          )}
+          <MobileMenu title="Menu" side="right">
+            <nav aria-label="Mobile" className="flex flex-1 flex-col gap-1 p-3">
+              {marketingNavLinks.map((link) => (
+                <ButtonLink
+                  key={link.href}
+                  href={link.href}
+                  variant="ghost"
+                  size="lg"
+                  className="justify-start"
+                >
+                  {link.label}
+                </ButtonLink>
+              ))}
+              <ButtonLink {...githubLink} size="lg" className="justify-start">
+                <GithubIcon />
+                GitHub
+              </ButtonLink>
+              <ButtonLink
+                href="/login"
+                variant="outline"
+                size="lg"
+                className="mt-auto"
+              >
+                Sign in
+              </ButtonLink>
+            </nav>
+          </MobileMenu>
+        </div>
+      </Container>
+    </header>
+  );
+}
