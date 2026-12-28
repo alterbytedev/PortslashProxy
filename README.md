@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="./docs/images/logo.svg" width="88" alt="">
+
 # portslash
 
 **Give every app on your server its own address, from one dashboard.**
@@ -9,7 +11,7 @@
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)
 ![Python, no packages](https://img.shields.io/badge/core-Python_stdlib-3776AB?logo=python&logoColor=white)
 
-[Install](#install) · [What it does](#what-it-does) · [Status](#status) · [How it works](#how-it-works) · [Development](#development) · [Documentation](#documentation)
+[Install](#install) · [A look around](#a-look-around) · [What it does](#what-it-does) · [How it works](#how-it-works) · [Status](#status) · [Development](#development) · [Documentation](#documentation)
 
 </div>
 
@@ -22,6 +24,8 @@ localhost:4001       ->  https://example.com/shop/
 192.168.1.20:8080    ->  https://example.com/camera/   (sign-in required)
 the dashboard        ->  https://example.com/portslash
 ```
+
+![The dashboard with seven routes, where they lead, who can open them and whether they answer](./docs/images/routes.png)
 
 ## Install
 
@@ -37,6 +41,49 @@ It asks nothing, installs what is missing (Nginx, PostgreSQL, Node.js, certbot) 
 choose how people reach the server: **a domain, its IP address or a tunnel**. Then add your first route.
 
 Updating, backups, removing it: [On your server](./docs/guide/deployment.md).
+
+## A look around
+
+### Set up in three steps
+
+`setup.sh` prints a link to this wizard. Everything in it can be changed later in Settings.
+
+| 1. Your account | 2. The address | 3. Who gets in |
+| :---: | :---: | :---: |
+| ![Making the admin account](./docs/images/setup-account.png) | ![Choosing a domain, the IP address or a tunnel, with the command to copy](./docs/images/setup-address.png) | ![Choosing who can open new routes](./docs/images/setup-security.png) |
+
+### Add an app, or give it another name
+
+| Add a route | Rename it |
+| :---: | :---: |
+| ![The form with a name, a backend and who can open it](./docs/images/add-route.png) | ![Changing the name, with a redirect from the old address](./docs/images/rename.png) |
+| A name and a port are enough. **Test backend** tells if the app answers. | The old address can lead to the new one, so links keep working. |
+
+### Protect apps that have no sign-in
+
+| Sign in first | Extra safe |
+| :---: | :---: |
+| ![The sign-in page a visitor sees](./docs/images/sign-in.png) | ![The question for the password before the first change](./docs/images/password-check.png) |
+| Visitors of an app with **Require login** come here first, then go on to the app. | The first change in a tab asks for your password, so no app can change routes in your name. |
+
+### Keep an overview
+
+| Accounts | Activity |
+| :---: | :---: |
+| ![The list of accounts](./docs/images/accounts.png) | ![The log of who changed what](./docs/images/activity.png) |
+| Admins manage, visitors only open apps. New people get a link to choose a password. | Who changed which route, setting or account, and who signed in. |
+
+### Everything in one place
+
+![Settings: the address, defaults for routes and signing in](./docs/images/settings.png)
+
+### Also on your phone
+
+<p align="center">
+  <img src="./docs/images/phone-routes.png" width="280" alt="The routes on a phone">
+  &nbsp;&nbsp;
+  <img src="./docs/images/phone-add-route.png" width="280" alt="Adding a route on a phone">
+</p>
 
 ## What it does
 
@@ -66,6 +113,82 @@ portslash only manages Nginx, so any way to reach Nginx works. No public IP or d
 | Cloudflare Quick Tunnel (for trying, the address changes) | `cloudflared tunnel --url http://localhost:8080` |
 | ngrok | `ngrok http 8080` |
 
+## How it works
+
+### The parts
+
+Everything comes in through Nginx. The dashboard only tells it where to go.
+
+```mermaid
+flowchart LR
+  V([Visitor]) -->|https| T["Domain, IP address<br/>or tunnel"]
+  T --> N{{Nginx}}
+  N -->|/shop/| A["Shop<br/>localhost:4001"]
+  N -->|/camera/| B["Camera<br/>192.168.1.20:8080"]
+  N -->|/portslash| D["Dashboard<br/>Next.js"]
+  D --- P[("PostgreSQL<br/>accounts, activity")]
+  D -->|unix socket| C["portslash-ctl"]
+  C --> R[("routes.json<br/>the routes")]
+  C -->|writes and tests| N
+```
+
+- `/etc/portslash/routes.json` holds the routes, and the Nginx settings are made from it.
+- The dashboard has no root rights. It sends requests to `portslash-ctl`, a small program that checks everything again.
+- The dashboard is down? The routes keep working, because Nginx does not need it. Only apps with "Require login" stay closed.
+
+### When someone opens an app
+
+```mermaid
+flowchart TD
+  O([Opens /camera/]) --> Q{Who can open it?}
+  Q -->|Public| APP([The app])
+  Q -->|Password| W{"Right username<br/>and password?"}
+  W -->|Yes| APP
+  W -->|No| W2[Asks again]
+  Q -->|Require login| L{Signed in?}
+  L -->|Yes| APP
+  L -->|No| S[Sign-in page] -->|Signs in| APP
+```
+
+### When you change a route
+
+Nginx tests every change first. A change it refuses is undone, so one mistake never takes the other apps down.
+
+```mermaid
+sequenceDiagram
+  actor You
+  participant D as Dashboard
+  participant C as portslash-ctl
+  participant N as Nginx
+  You->>D: Add /shop to localhost:4001
+  D->>D: Admin? Password given in this tab?
+  D->>C: The new route
+  C->>C: Checks the name and the backend
+  C->>N: New settings, and test them
+  alt Nginx accepts them
+    C->>N: Reload, the other apps keep running
+    C-->>You: The address works
+  else Nginx refuses them
+    C->>C: Puts the old settings back
+    C-->>You: What is wrong
+  end
+```
+
+### From the terminal
+
+The same rules, also when the dashboard is down:
+
+```bash
+sudo portslash add shop 4001              # ask to sign in, the default
+sudo portslash add preview 3000 --public --for 2h
+sudo portslash rename shop store
+sudo portslash list
+sudo portslash status                     # is everything running?
+sudo portslash reset-admin you@example.com
+```
+
+More: [the proxy](./docs/ai/proxy.md).
+
 ## Status
 
 | Part | State |
@@ -76,22 +199,6 @@ portslash only manages Nginx, so any way to reach Nginx works. No public IP or d
 | A subdomain for each app, access per person | Later, when someone needs it |
 
 The plan and the reasons are in [the spec](./docs/specs/portslash/SPEC.md).
-
-## How it works
-
-```text
-Visitor --> Nginx --+--> /shop/       localhost:4001
-                    +--> /camera/     signed in? --> 192.168.1.20:8080
-                    +--> /portslash   the dashboard (Next.js)
-
-Dashboard --unix socket--> portslash-ctl --> routes.json --> Nginx settings --> test, then reload or undo
-```
-
-- `/etc/portslash/routes.json` holds the routes, and the Nginx settings are made from it. PostgreSQL holds accounts, sessions and the log.
-- The dashboard has no root rights. It sends requests to `portslash-ctl`, a small program that checks everything again.
-- The terminal follows the same rules, also when the dashboard is down: `portslash add shop 4001`, `list`, `edit`, `rename`, `remove`, `status`, `reset-admin`.
-
-More: [the proxy](./docs/ai/proxy.md).
 
 ## Security
 
