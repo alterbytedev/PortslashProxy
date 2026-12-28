@@ -46,6 +46,7 @@ who signs up is in it. It is the same code with one row: never write a second pa
 | `scripts/install-dev.sh`, `scripts/install-production.sh` | Set up a computer for development, or a server and every new version on it |
 | `src/middleware.ts` | Has to stand next to `app`, or it does not run while developing. Sign-in redirect for `/dashboard`, CORS for `/api` |
 | `next.config.ts` | Security headers for every page |
+| `services/proxy/` | Routes and Nginx, a program of its own, see [proxy.md](./proxy.md) |
 | `services/automation/` | Our Python service, a program of its own. Never imported here, see [other-systems.md](./other-systems.md) |
 | `tests/unit`, `tests/component`, `tests/e2e` | Tests |
 

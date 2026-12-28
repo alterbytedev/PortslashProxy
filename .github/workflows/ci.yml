@@ -37,6 +37,7 @@ jobs:
           python-version: "3.13"
       - run: npm ci
       - run: python -m venv services/automation/.venv && services/automation/.venv/bin/pip install -q -r services/automation/requirements-dev.txt
+      - run: sudo apt-get install -yq nginx
       - run: npm run check
 
   browser:

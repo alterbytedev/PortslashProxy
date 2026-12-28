@@ -1,0 +1,13 @@
+[Unit]
+Description=portslash: one request of the dashboard
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/local/lib/portslash/ctl.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=120
+NoNewPrivileges=true
+ProtectHome=true
+PrivateTmp=true

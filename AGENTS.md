@@ -53,6 +53,7 @@ Read only the files that match the task.
 | Writing or changing any code | [docs/ai/maintainability.md](./docs/ai/maintainability.md) |
 | Calling another system or API, receiving a webhook, work in Python or another language, connecting a tool of others | [docs/ai/other-systems.md](./docs/ai/other-systems.md) |
 | Building or rearranging a whole page, adding it to the menu | [docs/ai/page-patterns.md](./docs/ai/page-patterns.md) |
+| Routes, Nginx settings, the portslash command, who may open a backend, anything in services/proxy | [docs/ai/proxy.md](./docs/ai/proxy.md) |
 | Public pages and forms without sign-in, a survey, a form for visitors | [docs/ai/public-pages.md](./docs/ai/public-pages.md) |
 | Fixing a bug, testing, finishing a task | [docs/ai/quality.md](./docs/ai/quality.md) |
 | Pushing, merging, deploying, a database migration for a live site, a rollback | [docs/ai/release.md](./docs/ai/release.md) |
@@ -89,7 +90,6 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
-
 <!-- BEGIN:nextjs-agent-upgrade -->
 
 ## Next.js upgrade reminders

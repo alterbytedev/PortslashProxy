@@ -1,0 +1,10 @@
+[Unit]
+Description=portslash: turn off routes that have expired
+After=nginx.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/portslash/portslash tick
+NoNewPrivileges=true
+ProtectHome=true
+PrivateTmp=true

@@ -63,6 +63,11 @@ if [[ -x services/automation/.venv/bin/pytest ]]; then
 else
     echo -e "${YELLOW}! services/automation was not tested: its packages are not installed, see docs/guide/other-systems.md.${NC}"
 fi
+if [[ -x /usr/sbin/nginx ]] || command -v nginx > /dev/null; then
+    run "Proxy" npm run --silent test:proxy
+else
+    echo -e "${YELLOW}! services/proxy was not tested: Nginx is not installed.${NC}"
+fi
 run "Known security problems in packages" npm run --silent audit:check
 
 if [[ -z "$FULL" ]]; then

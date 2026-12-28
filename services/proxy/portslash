@@ -1,0 +1,126 @@
+#!/usr/bin/python3 -I
+"""portslash in the terminal: the same rules as the dashboard, also when the dashboard is down."""
+
+import argparse
+import getpass
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import store  # noqa: E402
+from problem import Problem  # noqa: E402
+
+UNITS = {"m": 60, "h": 3600, "d": 86_400}
+
+
+def read_time(text: str) -> int:
+    match = re.fullmatch(r"([0-9]+)([mhd])", text)
+    if not match:
+        raise argparse.ArgumentTypeError("use a time such as 30m, 2h or 7d")
+    return int(match[1]) * UNITS[match[2]]
+
+
+def show_time(seconds: float) -> str:
+    unit = "d" if seconds >= 1.5 * 86_400 else "h" if seconds >= 1.5 * 3600 else "m"
+    return f"{max(1, round(seconds / UNITS[unit]))}{unit}"
+
+
+def ask_password() -> str:
+    # `echo secret | portslash add ...` works too. Never as an argument: everyone on the server can see those.
+    return getpass.getpass("Password for visitors: ") if sys.stdin.isatty() else sys.stdin.readline().rstrip("\n")
+
+
+def add_options(command: argparse.ArgumentParser) -> None:
+    access = command.add_mutually_exclusive_group()
+    access.add_argument("--login", action="store_const", const="login", dest="access", help="visitors sign in with a dashboard account")
+    access.add_argument("--public", action="store_const", const="public", dest="access", help="anyone can open it")
+    access.add_argument("--password", metavar="USER", dest="user", help="one username and password; asks for the password")
+    prefix = command.add_mutually_exclusive_group()
+    prefix.add_argument("--keep-prefix", action="store_true", default=None, dest="keep_prefix", help="the app knows its own /name (basePath)")
+    prefix.add_argument("--strip-prefix", action="store_false", default=None, dest="keep_prefix", help="the app thinks it is on / (default)")
+    until = command.add_mutually_exclusive_group()
+    until.add_argument("--for", type=read_time, dest="expires_in", metavar="TIME", help="turn off by itself after 30m, 2h, 7d")
+    until.add_argument("--forever", action="store_true", help="never turn off by itself (default)")
+    command.add_argument("--max-upload", type=int, dest="max_upload_mb", metavar="MB")
+    command.add_argument("--timeout", type=int, metavar="SECONDS")
+
+
+def make_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="portslash", description="Give a backend its own /name behind Nginx.")
+    commands = parser.add_subparsers(dest="action", required=True, metavar="COMMAND")
+    new = commands.add_parser("add", help="add a route: portslash add shop localhost:4001")
+    new.add_argument("name")
+    new.add_argument("backend", help="4001, localhost:4001, http://192.168.1.20:8080")
+    add_options(new)
+    edit = commands.add_parser("edit", help="change a route")
+    edit.add_argument("name")
+    edit.add_argument("--backend")
+    add_options(edit)
+    rename = commands.add_parser("rename", help="give a route another name; the old one redirects")
+    rename.add_argument("name")
+    rename.add_argument("new_name")
+    rename.add_argument("--no-redirect", action="store_false", dest="redirect")
+    for action, text in (("on", "turn a route on"), ("off", "turn a route off and keep its settings"), ("remove", "delete a route")):
+        commands.add_parser(action, help=text).add_argument("name")
+    commands.add_parser("list", help="show all routes").add_argument("--json", action="store_true")
+    commands.add_parser("tick", help="turn off what has expired; a timer does this every minute")
+    return parser
+
+
+def make_request(options: argparse.Namespace) -> dict:
+    request = {key: value for key, value in vars(options).items() if value is not None and key not in ("user", "forever", "json")}
+    if getattr(options, "user", None):
+        request |= {"access": "password", "password": {"user": options.user, "password": ask_password()}}
+    if getattr(options, "forever", False):
+        request["expires_in"] = None
+    if options.action in ("on", "off"):
+        request |= {"action": "edit", "enabled": options.action == "on"}
+    return request
+
+
+def show_list(as_json: bool) -> None:
+    routes, up = store.handle({"action": "list"})["routes"], store.handle({"action": "status"})["up"]
+    if as_json:
+        print(json.dumps([{**route, "up": up[route["name"]]} for route in routes], indent=2))
+        return
+    if not routes:
+        print("No routes yet. Add one: portslash add shop localhost:4001")
+        return
+    rows = [("ADDRESS", "BACKEND", "ACCESS", "STATE")]
+    for route in routes:
+        state = "off" if not route["enabled"] else "up" if up[route["name"]] else "backend down"
+        if route["enabled"] and route["expires_at"]:
+            state += f", closes in {show_time(route['expires_at'] - time.time())}"
+        rows.append((f"/{route['name']}/" if route["name"] else "/", route["backend"], route["access"], state))
+    widths = [max(len(row[i]) for row in rows) for i in range(3)]
+    for row in rows:
+        print("  ".join([*(cell.ljust(width) for cell, width in zip(row, widths)), row[3]]))
+
+
+def main() -> None:
+    options = make_parser().parse_args()
+    # The tests have a folder of their own. Everything else is for root.
+    if os.geteuid() != 0 and "PORTSLASH_FOLDER" not in os.environ:
+        os.execvp("sudo", ["sudo", "--", str(Path(__file__).resolve()), *sys.argv[1:]])
+    try:
+        if options.action == "list":
+            show_list(options.json)
+            return
+        done = store.handle(make_request(options))
+    except Problem as problem:
+        sys.exit(f"Not done: {problem}")
+    except KeyboardInterrupt:
+        sys.exit(130)
+    for warning in done["warnings"]:
+        print(f"Note: {warning}")
+    if options.action != "tick":
+        route = done["route"]
+        print(f"Removed /{route['name']}" if options.action == "remove" else f"Done: /{route['name']}  ->  {route['backend']} ({route['access']}{'' if route['enabled'] else ', off'})")
+
+
+main()

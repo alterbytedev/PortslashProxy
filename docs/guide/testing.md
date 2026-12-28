@@ -11,6 +11,7 @@ in the README. This page says how to run them and what they cover.
 | `npm run test:coverage` | Once, with a report in `coverage/` |
 | `npm run test:e2e` | Whole journeys in a real browser |
 | `npm run test:automation` | The tests of the [Python service](./other-systems.md#start-the-python-service). Part of `npm run check` when Python is set up |
+| `npm run test:proxy` | The tests of routes and access with a real Nginx, see [proxy.md](../ai/proxy.md). Part of `npm run check` when Nginx is installed |
 | `npm run speed` | How much every page and function costs, with a full database |
 | `npm run compare <file>` | Which of two ways to write something is faster, and from how many items on. See [speed.md](../ai/speed.md#choose-between-two-ways) |
 | `npm run check` | The automatic tests |
@@ -78,6 +79,7 @@ processor core:
 | Single sign-on: tokens that are wrong, old, stolen or for another website, who may come in, signing out there | `tests/unit/sso.test.ts`, `tests/e2e/sso.spec.ts` |
 | Background tasks: pause, go on after a failure, whose they are, news of another system | `tests/unit/background-task.test.ts` |
 | Other systems: signatures, trying again, messages that come twice | `tests/unit/systems.test.ts`, `services/automation/test_automation.py` |
+| Routes, renaming, who may open a backend, going back when Nginx refuses | `services/proxy/test_proxy.py` |
 | Payments: who may pay, messages of Stripe and Xendit, cancelling | `tests/unit/payments.test.ts` |
 | Looking as someone else: who may, what it cannot do, and going back | `tests/unit/impersonation.test.ts` |
 | Who can verify an email address | `tests/unit/own-account.test.ts` |

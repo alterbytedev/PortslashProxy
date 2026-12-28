@@ -375,6 +375,7 @@ The AI runs these by itself. Run them yourself before a push. GitHub runs the fi
 | --- | --- | --- | --- |
 | Every change | `npm run check` | Sign-in, permissions, data of tenants, forms, layout, code style, types, documents, safe packages | 1.5 minutes |
 | A screen changed | `PAGES=/the/page npx playwright test pages` | That page is easy to use and fits a phone. Saves pictures in `test-results/pages` | 40 seconds |
+| Routes, Nginx or access to a backend changed | `npm run test:proxy` | Every kind of access and change, with a real Nginx. Part of `npm run check` | 15 seconds |
 | Sign-in, access or tenants changed | `npx playwright test auth` | Signing up, in and out in a real browser | 1 minute |
 
 ### On demand

@@ -1,0 +1,13 @@
+[Unit]
+Description=portslash: the door through which the dashboard changes routes
+
+[Socket]
+ListenStream=/run/portslash.sock
+# Only the dashboard is in this group.
+SocketGroup=portslash
+SocketMode=0660
+Accept=yes
+MaxConnections=16
+
+[Install]
+WantedBy=sockets.target

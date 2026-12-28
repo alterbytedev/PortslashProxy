@@ -90,6 +90,7 @@ The app checks them when it starts and names any that are missing.
 | `npm run audit:check` | Fails on a high or critical security problem in a package. Exceptions are in `scripts/audit.mjs`, with a reason and an end date |
 | `npm test`, `npm run test:e2e` | Tests, see [Testing](./testing.md) |
 | `npm run test:automation` | Tests of the Python service, see [Other systems](./other-systems.md) |
+| `npm run test:proxy` | Tests of routes and Nginx, see [Testing](./testing.md) |
 | `npm run speed` | Measures every page and function, see [Testing](./testing.md#speed) |
 | `npm run compare <file>` | Compares ways to write something, see [Testing](./testing.md) |
 | `npm run db:setup` | Creates tables and the local admin |

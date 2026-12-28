@@ -1,0 +1,362 @@
+"""Runs a real Nginx on ports of its own, with a stand-in dashboard and backend. Needs no root: `python3 test_proxy.py`."""
+
+import base64
+import http.client
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+FOLDER = Path(tempfile.mkdtemp(prefix="portslash-test-"))
+NGINX = shutil.which("nginx", path="/usr/sbin:/usr/bin:/opt/homebrew/bin:/usr/local/bin")
+RUN = f"{NGINX} -p {FOLDER} -c {FOLDER}/nginx.conf"
+os.environ |= {
+    "PORTSLASH_FOLDER": str(FOLDER / "state"),
+    "PORTSLASH_CONFIG": str(FOLDER / "portslash.conf"),
+    "PORTSLASH_NGINX_TEST": f"{RUN} -t",
+    "PORTSLASH_NGINX_RELOAD": f"{RUN} -s reload",
+}
+sys.path.insert(0, str(HERE))
+
+import backends  # noqa: E402
+import ctl  # noqa: E402
+import store  # noqa: E402
+from problem import Problem  # noqa: E402
+
+SIGNED_IN = "__Secure-portslash.session_token=good"
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+class Quiet(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *_):
+        pass
+
+    def reply(self, status: int, body: bytes = b"", **headers: str):
+        self.send_response(status)
+        for name, value in headers.items():
+            self.send_header(name.replace("_", "-"), value)
+        if status != 204:
+            self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class Dashboard(Quiet):
+    def do_GET(self):
+        if self.path != "/portslash/api/gate":
+            return self.reply(200, json.dumps({"dashboard": self.path, "cookie": self.headers.get("Cookie")}).encode())
+        if SIGNED_IN in self.headers.get("Cookie", ""):
+            return self.reply(204, X_Portslash_User="ann@example.com")
+        return self.reply(401)
+
+
+class App(Quiet):
+    def do_GET(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        path = self.path.removeprefix("/shop")
+        if path == "/move":
+            return self.reply(302, Location="/login")
+        if path == "/move-full":
+            return self.reply(302, Location=f"https://{self.headers['Host']}/login")
+        if path == "/move-aware":
+            return self.reply(302, Location="/shop/login")
+        if path == "/cookie":
+            return self.reply(200, Set_Cookie="a=1; Path=/", Service_Worker_Allowed="/")
+        if path == "/own-401":
+            return self.reply(401, b"mine")
+        self.reply(200, json.dumps({"path": self.path, "method": self.command, "headers": {k.lower(): v for k, v in self.headers.items()}}).encode())
+
+    do_POST = do_GET
+
+
+def serve(handler, port: int = 0) -> ThreadingHTTPServer:
+    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+@unittest.skipUnless(NGINX, "Nginx is not installed")
+class ProxyTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.port, cls.dashboard, cls.app = free_port(), serve(Dashboard), serve(App)
+        cls.backend = f"localhost:{cls.app.server_port}"
+        paths = "".join(f"{kind}_temp_path {FOLDER}/tmp-{kind};" for kind in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"))
+        (FOLDER / "nginx.conf").write_text(
+            f"pid {FOLDER}/pid; error_log {FOLDER}/error.log; events {{}} http {{ access_log off; {paths} include {FOLDER}/portslash.conf*; }}"
+        )
+        (FOLDER / "portslash.conf").write_text(f"server {{ listen 127.0.0.1:{free_port()}; }}")
+        subprocess.run([*RUN.split()], check=True, capture_output=True)
+        store.handle({"action": "settings", "tunnel_port": cls.port, "dashboard_port": cls.dashboard.server_port})
+
+    @classmethod
+    def tearDownClass(cls):
+        subprocess.run([*RUN.split(), "-s", "stop"], capture_output=True)
+        shutil.rmtree(FOLDER, ignore_errors=True)
+
+    def tearDown(self):
+        for route in store.handle({"action": "list"})["routes"]:
+            store.handle({"action": "remove", "name": route["name"]})
+
+    def do(self, action: str, **request) -> dict:
+        done = store.handle({"action": action, **request})
+        time.sleep(0.25)  # Nginx starts its new workers in the background.
+        return done
+
+    def add(self, name: str = "shop", **request) -> dict:
+        return self.do("add", **{"name": name, "backend": self.backend, "access": "public", **request})
+
+    def get(self, path: str, method: str = "GET", body: str | None = None, **headers: str):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        connection.request(method, path, body, {name.replace("_", "-"): value for name, value in headers.items()})
+        response = connection.getresponse()
+        text = response.read().decode()
+        connection.close()
+        return response.status, response.headers, json.loads(text) if text.startswith("{") else text
+
+    def refused(self, words: str, action: str, **request):
+        with self.assertRaises(Problem) as caught:
+            store.handle({"action": action, **request})
+        self.assertIn(words, str(caught.exception))
+
+    # --- Reaching a backend
+
+    def test_app_gets_its_own_path(self):
+        self.add()
+        self.assertEqual(self.get("/shop")[1]["Location"], "/shop/")
+        _, _, seen = self.get("/shop/a/b?q=1&r=2")
+        self.assertEqual(seen["path"], "/a/b?q=1&r=2")
+        self.assertEqual(seen["headers"]["x-forwarded-prefix"], "/shop")
+        self.assertEqual(self.get("/shop/form", "POST", "x=1")[2]["method"], "POST")
+        self.assertEqual(self.get("/shopping/")[0], 404)
+
+    def test_redirects_and_cookies_stay_in_the_app(self):
+        self.add()
+        for path in ("move", "move-full", "move-aware"):
+            self.assertEqual(self.get(f"/shop/{path}")[1]["Location"], "/shop/login", path)
+        _, headers, _ = self.get("/shop/cookie")
+        self.assertEqual(headers["Set-Cookie"], "a=1; Path=/shop/")
+        self.assertIsNone(headers["Service-Worker-Allowed"])
+
+    def test_keep_prefix(self):
+        self.add(keep_prefix=True)
+        self.assertEqual(self.get("/shop")[2]["path"], "/shop")
+        self.assertEqual(self.get("/shop/a%2Fb?q=1")[2]["path"], "/shop/a%2Fb?q=1")
+
+    def test_route_on_root(self):
+        self.assertEqual(self.get("/")[1]["Location"], "/portslash")
+        self.add("/")
+        self.add("off", enabled=False)
+        self.assertEqual(self.get("/a")[2]["path"], "/a")
+        self.assertEqual(self.get("/a", Service_Worker="script")[0], 403)
+        self.assertEqual(self.get("/off/")[0], 404)
+        self.assertEqual(self.get("/portslash/x")[2]["dashboard"], "/portslash/x")
+
+    def test_websocket_headers(self):
+        self.add()
+        seen = self.get("/shop/", Connection="Upgrade", Upgrade="websocket")[2]["headers"]
+        self.assertEqual((seen["connection"], seen["upgrade"]), ("upgrade", "websocket"))
+
+    def test_backend_that_is_down(self):
+        self.add(backend=str(free_port()))
+        status, _, text = self.get("/shop/")
+        self.assertEqual(status, 502)
+        self.assertIn("not answering", text)
+
+    # --- Who can open it
+
+    def test_login(self):
+        self.add(access="login")
+        status, headers, _ = self.get("/shop/a?q=1&r=2", Accept="text/html")
+        self.assertEqual((status, headers["Location"]), (302, "/portslash/open/shop/a?q=1&r=2"))
+        self.assertEqual(self.get("/shop/a")[0], 401)
+        self.assertEqual(self.get("/shop/a", "POST", "x=1", Accept="text/html")[0], 401)
+        self.assertEqual(self.get("/portslash/_gate", Cookie=SIGNED_IN)[0], 404)
+        _, _, seen = self.get("/shop/a", Cookie=SIGNED_IN, X_Portslash_User="boss@example.com")
+        self.assertEqual(seen["headers"]["x-portslash-user"], "ann@example.com")
+        self.assertEqual(self.get("/shop/a", "POST", "x=1", Cookie=SIGNED_IN)[2]["method"], "POST")
+        self.assertEqual(self.get("/shop/own-401", Cookie=SIGNED_IN)[2], "mine")
+
+    def test_login_covers_every_way_in(self):
+        self.add(access="login")
+        self.add("kept", access="login", keep_prefix=True)
+        for path in ("//shop/a", "/x/../shop/a", "/%73hop/a", "/shop/..%2fshop/a", "/kept", "/kept/a"):
+            self.assertEqual(self.get(path)[0], 401, path)
+
+    def test_apps_never_see_our_cookies(self):
+        self.add()
+        ours = "; ".join(f"portslash.c{i}=secret" for i in range(6))
+        _, _, seen = self.get("/shop/", Cookie=f"a=1; {SIGNED_IN}; notportslash.b=2; {ours}; c=3", X_Portslash_User="boss@example.com")
+        self.assertEqual(seen["headers"]["cookie"], "a=1; notportslash.b=2; c=3")
+        self.assertNotIn("x-portslash-user", seen["headers"])
+        many = "; ".join(f"portslash.c{i}=secret" for i in range(30))
+        self.assertNotIn("secret", str(self.get("/shop/", Cookie=f"a=1; {many}")[2]))
+        self.assertIn("good", self.get("/portslash/", Cookie=SIGNED_IN)[2]["cookie"])
+
+    def test_dashboard_down_closes_only_login_routes(self):
+        self.add("open")
+        self.add(access="login")
+        self.do("settings", dashboard_port=free_port())
+        try:
+            status, _, text = self.get("/shop/", Cookie=SIGNED_IN)
+            self.assertEqual(status, 503)
+            self.assertIn("Sign-in is not available", text)
+            self.assertEqual(self.get("/open/")[0], 200)
+        finally:
+            self.do("settings", dashboard_port=self.dashboard.server_port)
+
+    def test_password(self):
+        def key(password: str) -> str:
+            return "Basic " + base64.b64encode(f"guest:{password}".encode()).decode()
+
+        done = self.add(access="password", password={"user": "guest", "password": "long enough"})
+        self.assertEqual(done["route"]["password"], {"user": "guest"})
+        self.assertEqual(self.get("/shop/")[0], 401)
+        self.assertEqual(self.get("/shop/", Authorization=key("wrong"))[0], 401)
+        self.assertNotIn("authorization", self.get("/shop/", Authorization=key("long enough"))[2]["headers"])
+        self.do("edit", name="shop", password={"user": "guest", "password": "another one"})
+        self.assertEqual(self.get("/shop/", Authorization=key("long enough"))[0], 401)
+        self.assertEqual(self.get("/shop/", Authorization=key("another one"))[0], 200)
+        self.assertEqual(len(list(store.PASSWORDS.iterdir())), 1)
+        self.do("edit", name="shop", access="public")
+        self.assertEqual(list(store.PASSWORDS.iterdir()), [])
+        self.refused("needs a username", "edit", name="shop", access="password")
+
+    # --- Changing routes
+
+    def test_login_is_the_default(self):
+        self.assertEqual(store.handle({"action": "add", "name": "shop", "backend": self.backend})["route"]["access"], "login")
+
+    def test_change_backend(self):
+        other = serve(App)
+        self.add(backend=str(free_port()))
+        self.do("edit", name="shop", backend=f"http://127.0.0.1:{other.server_port}/")
+        self.assertEqual(self.get("/shop/a")[2]["path"], "/a")
+        other.shutdown()
+        other.server_close()
+
+    def test_rename(self):
+        self.add(max_upload_mb=7)
+        self.assertEqual(self.do("rename", name="shop", new_name="store")["route"]["max_upload_mb"], 7)
+        self.assertEqual(self.get("/store/a")[2]["path"], "/a")
+        status, headers, _ = self.get("/shop/a%2Fb?q=1")
+        self.assertEqual((status, headers["Location"]), (307, "/store/a%2Fb?q=1"))
+        self.do("rename", name="store", new_name="market")
+        self.assertEqual(self.get("/shop/a")[1]["Location"], "/market/a")
+        self.do("rename", name="market", new_name="shop")
+        self.assertEqual(self.get("/shop/a")[0], 200)
+        self.assertIn("no longer redirects", self.add("store")["warnings"][0])
+        self.assertEqual(self.get("/store/a")[0], 200)
+        self.do("rename", name="shop", new_name="last", redirect=False)
+        self.assertEqual(self.get("/shop/a")[0], 404)
+
+    def test_off_and_expiry(self):
+        self.add(expires_in=60)
+        self.do("tick")
+        self.assertEqual(self.get("/shop/")[0], 200)
+        state = json.loads(store.STATE.read_text())
+        state["routes"][0]["expires_at"] = int(time.time()) - 1
+        store.STATE.write_text(json.dumps(state))
+        self.do("tick")
+        self.assertEqual(self.get("/shop/")[0], 404)
+        self.assertIsNone(self.do("edit", name="shop", enabled=True)["route"]["expires_at"])
+        self.assertEqual(self.get("/shop/")[0], 200)
+
+    def test_upload_limit(self):
+        self.add(max_upload_mb=1)
+        self.assertEqual(self.get("/shop/", "POST", "x" * 900_000)[0], 200)
+        self.assertEqual(self.get("/shop/", "POST", "x" * 1_100_000)[0], 413)
+
+    def test_refused_by_nginx_changes_nothing(self):
+        self.add()
+        before = store.STATE.read_text(), store.CONFIG.read_text()
+        broken = FOLDER / "portslash.conf.other"
+        broken.write_text("nonsense;")
+        try:
+            self.refused("nothing was changed", "add", name="second", backend=self.backend)
+        finally:
+            broken.unlink()
+        self.assertEqual((store.STATE.read_text(), store.CONFIG.read_text()), before)
+        self.assertEqual(self.get("/shop/")[0], 200)
+
+    def test_two_changes_at_once(self):
+        threads = [threading.Thread(target=store.handle, args=({"action": "add", "name": f"r{i}", "backend": "4001"},)) for i in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(len(store.handle({"action": "list"})["routes"]), 8)
+
+    def test_500_routes(self):
+        state = store.load()
+        self.add("r0", access="login")
+        first = store.load()["routes"][0]
+        store.STATE.write_text(json.dumps(state | {"routes": [{**first, "name": f"r{i:03}"} for i in range(500)]}))
+        start = time.monotonic()
+        store.handle({"action": "add", "name": "shop", "backend": self.backend, "access": "public"})
+        while self.get("/shop/")[0] != 200:
+            time.sleep(0.05)
+        took = time.monotonic() - start
+        store.STATE.write_text(json.dumps(state))
+        store.handle({"action": "settings"})
+        self.assertLess(took, 5)
+
+    # --- What is refused
+
+    def test_names(self):
+        self.add()
+        for name in ("portslash", "/portslash/", "Shop", "a b", "a/b", "-a", "a" * 41, "a;", "a\nb", "é", "..", None, 5):
+            with self.subTest(name=name), self.assertRaises(Problem):
+                store.handle({"action": "add", "name": name, "backend": self.backend})
+        self.refused("exists already", "add", name="shop", backend=self.backend)
+        self.refused("no route", "remove", name="other")
+
+    def test_backends(self):
+        for good, want in {"4001": ("http", "localhost", 4001), "https://nas.lan": ("https", "nas.lan", 443), "[::1]:80/": ("http", "[::1]", 80)}.items():
+            self.assertEqual(backends.parse(good), want)
+        own = f"127.0.0.1:{self.port}"
+        for bad in ("", None, "localhost:4001/path", "a;b", "a{b", "$host", "a b:1", "ftp://a", "x:99999", "user@host:1", "a:1\nb",
+                    "169.254.169.254", "2852039166:80", "[::ffff:a9fe:a9fe]:80", "[fe80::1]:80", "does-not-exist.invalid:80", own, f"0.0.0.0:{self.port}"):
+            with self.subTest(backend=bad), self.assertRaises(Problem):
+                store.handle({"action": "add", "name": "bad", "backend": bad})
+
+    # --- The door of the dashboard
+
+    def test_ctl(self):
+        self.assertEqual(ctl.answer(b'{"action":"list"}\n')["routes"], [])
+        self.assertEqual(ctl.answer(b'{"action":"add","name":"A"}\n')["field"], "name")
+        for line in (b"", b"nonsense", b"[]", b'{"action":"load"}', b" " * (ctl.LONGEST + 1)):
+            self.assertFalse(ctl.answer(line)["ok"])
+        self.assertTrue(ctl.answer(json.dumps({"action": "test-backend", "backend": self.backend}).encode())["up"])
+
+    def test_terminal(self):
+        def run(*words: str, typed: str = "") -> subprocess.CompletedProcess:
+            return subprocess.run([str(HERE / "portslash"), *words], input=typed, capture_output=True, text=True)
+
+        self.assertIn("Done: /shop", run("add", "shop", self.backend, "--password", "guest", "--for", "2h", typed="long enough\n").stdout)
+        self.assertRegex(run("list").stdout, r"/shop/ .*password +up, closes in 2h")
+        self.assertEqual(json.loads(run("list", "--json").stdout)[0]["password"], {"user": "guest"})
+        self.assertIn(", off", run("off", "shop").stdout)
+        self.assertIn("Done: /store", run("rename", "shop", "store").stdout)
+        self.assertIn("Removed", run("remove", "store").stdout)
+        self.assertEqual((run("remove", "store").returncode, run("remove", "store").stderr), (1, "Not done: There is no route /store.\n"))
+
+
+if __name__ == "__main__":
+    unittest.main()

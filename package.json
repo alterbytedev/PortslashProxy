@@ -30,6 +30,7 @@
     "test:e2e": "playwright test",
     "e2e:smoke": "playwright test auth --trace off",
     "test:automation": "services/automation/.venv/bin/python -m pytest -q services/automation",
+    "test:proxy": "python3 services/proxy/test_proxy.py",
     "compare": "tsx scripts/compare.ts",
     "speed": "npm run build:app && vitest run --config vitest.speed.config.ts",
     "generate:spec": "tsx scripts/generate-spec.ts",
