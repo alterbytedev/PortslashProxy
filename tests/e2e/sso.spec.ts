@@ -18,7 +18,7 @@ test("people come from the other website without signing in again", async ({ pag
   await test.step("not while sign-up is closed, nor with an address nobody confirmed", async () => {
     await signInThere(EMAIL);
     await openApp();
-    await expect(page.getByText("Ask an admin to invite you")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText("Ask an admin to add you")).toBeVisible({ timeout: 60_000 });
     await setSignup(true);
     await signInThere(EMAIL, "&unverified");
     await openApp();

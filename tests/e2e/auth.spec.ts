@@ -30,10 +30,8 @@ test.describe("Auth and Authorization flows", () => {
   test("nobody can sign up while sign-up is closed", async ({ page }) => {
     await setSignup(false);
     await page.goto("/portslash/signup");
-    await page.getByLabel("Email").fill(TEST_EMAIL);
-    await page.getByLabel("Password").fill(TEST_PASSWORD);
-    await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByText(/sign-up is closed/i)).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByLabel("Email")).toHaveCount(0);
   });
 
   test("signup sets session and lands on verify-email; resend succeeds or is rate-limited", async ({
