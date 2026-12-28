@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="96" height="96" role="img" aria-label="portslash">
+  <rect width="20" height="20" rx="4.5" fill="#005597"/>
+  <circle cx="6" cy="10" r="1.8" fill="#fff"/>
+  <path d="M14 4.8 9.8 15.2" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

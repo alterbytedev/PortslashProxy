@@ -198,6 +198,8 @@ Environment=PATH=$HOME_DIR/node/bin:/usr/bin:/bin
 ExecStart=$HOME_DIR/node/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port $PORT
 Restart=always
 RestartSec=3
+# How Node.js answers when it is asked to stop.
+SuccessExitStatus=143
 # It can read its own code, and only write what it saves between visits.
 NoNewPrivileges=true
 ProtectSystem=strict

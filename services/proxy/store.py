@@ -24,7 +24,7 @@ TEST = shlex.split(os.environ.get("PORTSLASH_NGINX_TEST", "/usr/sbin/nginx -t"))
 RELOAD = shlex.split(os.environ.get("PORTSLASH_NGINX_RELOAD", "systemctl reload-or-restart nginx"))
 # The settings of the dashboard, which only reads them when it starts.
 DASHBOARD = Path(os.environ.get("PORTSLASH_DASHBOARD_ENV", "/opt/portslash/.env"))
-RESTART = shlex.split(os.environ.get("PORTSLASH_DASHBOARD_RESTART", "systemd-run --quiet --collect --on-active=2 systemctl restart portslash"))
+RESTART = shlex.split(os.environ.get("PORTSLASH_DASHBOARD_RESTART", "systemd-run --quiet --collect --on-active=2 --timer-property=AccuracySec=100ms systemctl restart portslash"))
 STATE = FOLDER / "routes.json"
 PASSWORDS = FOLDER / "passwords"
 NGINX_GROUP = "www-data"
