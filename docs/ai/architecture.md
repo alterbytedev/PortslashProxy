@@ -7,14 +7,11 @@ read_when: Finding where something lives, adding files, types or data access
 Next.js 16 App Router, React 19, TypeScript (strict), PostgreSQL with Prisma 7,
 Better Auth, Tailwind 4 with shadcn/ui on Base UI, TanStack Query, Vitest, Playwright.
 
-Several customers share one app (multi-tenant). Data belongs to a **tenant**.
-Everyone is in one, as `admin` (shown as Tenant admin), `operator` or `viewer`: the
-role decides which pages open, the tenant whose rows they show. A **super admin**
-(`User.superAdmin`) runs the platform and sees no data of tenants. Only they create
-tenants. Someone without one only reaches `/welcome`.
+The dashboard of portslash. It manages routes in Nginx through [the proxy](./proxy.md), a program of its own. The database
+holds accounts, sessions, settings of the dashboard and the activity, never the routes.
 
-A super admin can switch multi-tenancy off. Then there is one tenant and everyone
-who signs up is in it. It is the same code with one row: never write a second path. See [backend.md](./backend.md).
+There are two kinds of accounts. An **admin** (`User.superAdmin`) manages everything. A **visitor** opens the apps that ask to
+sign in, and their own account. See [backend.md](./backend.md).
 
 ## Where things live
 
@@ -22,13 +19,13 @@ who signs up is in it. It is the same code with one row: never write a second pa
 | --- | --- |
 | `src/app/` | Pages, layouts, route handlers |
 | `src/app/dashboard/<feature>/` | One signed-in feature per folder |
-| `src/app/api/` | Route handlers: `health`, `auth/[...all]`, `errors`, `tasks`, `notifications`, `webhooks/[sender]`, `payments/[stripe or xendit]`, `cron/[job]`, `analytics/vitals`, `openapi.json`, `gate` (for Nginx), `routes/status`, `platform/`, `sso/logout`, yours |
+| `src/app/api/` | Route handlers: `health`, `auth/[...all]`, `errors`, `notifications`, `cron/[job]`, `analytics/vitals`, `openapi.json`, `gate` (for Nginx), `routes/status`, `platform/`, `sso/logout`, yours |
 | `src/components/ui/` | Generic parts, exported from `index.ts`; charts in `ui/charts`, text editors in `ui/editor` |
 | `src/components/layout/` | Page frame: `Page`, `ContentSection`, `SettingsSection`, sidebar, navbar, `QuickSearch` (Ctrl+K), `Notifications` (the bell) |
 | `src/components/auth/`, `providers/` | Parts of the sign-in pages, and what wraps the whole app |
-| `src/components/dashboard/` | Parts of one feature: `routes/` for the proxy, `platform/` for super admins, `tenant/` for the people of a tenant |
-| `src/config/` | `env.ts` (checked settings), `background-tasks.ts` (all work that can go on in the background), `nav.ts` (every dashboard page with its permissions), `site.ts`, `auth-paths.ts`, `sso.ts` (the other website people can come from), `systems.ts` (other systems this app calls), `webhooks.ts` (messages it accepts), `cron.ts` (timed jobs), `payments.ts` (plans), `api-docs.ts` (routes in the API document), `base-path.ts` (where the dashboard is) |
-| `src/hooks/` | `useServerAction`, `useAutoSave`, `useServerTable`, `useBackgroundTasks`, `useInfiniteList`, `useLiveUpdates`, `useRefreshList`, `useCrudList`, `useToday`, `useDismissed` (closed for good, in this browser), and for layout `useMediaQuery` and `useElementWidth` |
+| `src/components/dashboard/` | Parts of one feature: `routes/` for the proxy, `server/` for the settings that the wizard also uses, `platform/` for accounts, activity and errors. `components/setup/` is the wizard |
+| `src/config/` | `env.ts` (checked settings), `nav.ts` (every dashboard page with its permissions), `site.ts`, `auth-paths.ts`, `sso.ts` (the other website people can come from), `cron.ts` (timed jobs), `tunnels.ts` (the tunnels it shows a command for), `api-docs.ts` (routes in the API document), `base-path.ts` (where the dashboard is) |
+| `src/hooks/` | `useServerAction`, `useAutoSave`, `useServerTable`, `useInfiniteList`, `useLiveUpdates`, `useRefreshList`, `useCrudList`, `useToday`, `useDismissed` (closed for good, in this browser), and for layout `useMediaQuery` and `useElementWidth` |
 | `src/lib/server/` | Server-only code |
 | `src/lib/server/services/` | Business logic and database queries |
 | `src/lib/validation/` | Zod schemas and the types made from them |
@@ -38,16 +35,16 @@ who signs up is in it. It is the same code with one row: never write a second pa
 | `src/lib/rich-text.ts` | What text with formatting can hold, and `getPlainText` |
 | `src/lib/reorder.ts` | `moveItem`, for a list or board after a card moved |
 | `src/lib/i18n/` | The texts in two languages |
-| `src/lib/rbac/` | Everything about roles and permissions: what exists, the roles, and which role has what. Import from `@/lib/rbac` |
+| `src/lib/rbac.ts` | Who may do what, read from `nav.ts` |
 | `src/generated/prisma/` | Generated. Never edit |
 | `prisma/` | `schema.prisma`, migrations, seed |
 | `src/instrumentation.ts`, `src/instrumentation-client.ts` | Catch errors for the error log |
 | `scripts/build-app.ts` | Builds, and packs source maps for the error log |
-| `scripts/install-dev.sh`, `scripts/install-production.sh` | Set up a computer for development, or a server and every new version on it |
+| `setup.sh`, `scripts/install-dev.sh` | Set up a server and every new version on it, or a computer for development |
+| `scripts/reset-admin.ts` | What `portslash reset-admin` runs |
 | `src/middleware.ts` | Has to stand next to `app`, or it does not run while developing. Sign-in redirect for `/dashboard`, CORS for `/api` |
 | `next.config.ts` | Security headers for every page |
 | `services/proxy/` | Routes and Nginx, a program of its own, see [proxy.md](./proxy.md) |
-| `services/automation/` | Our Python service, a program of its own. Never imported here, see [other-systems.md](./other-systems.md) |
 | `tests/unit`, `tests/component`, `tests/e2e` | Tests |
 
 ## Flow
@@ -67,7 +64,7 @@ page or server action or route handler   checks access, checks input
 
 - Client code gets data as props from a page, from a server action, or from an API route through the hooks.
 - Components and hooks may import server actions, nothing else from `@/lib/server`. ESLint blocks the modules listed in `eslint.config.mjs` (add a new service there) and `server-only` stops the build for the rest. Fetch in the page and pass props.
-- `@/lib/rbac` is safe in client code. What the signed-in person may do is only known on the server: `getPermissions` in `src/lib/server/permissions.ts`.
+- `@/lib/rbac` is safe in client code. Who is signed in is only known on the server.
 
 ## Types and data
 

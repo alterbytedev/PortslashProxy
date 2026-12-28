@@ -4,7 +4,7 @@ import { SOURCE_MAPS_FILE } from "./src/lib/source-map-pack";
 
 const isProduction = process.env.NODE_ENV === "production";
 
-/** What a page may load. Add the address of an outside service (analytics, maps, payments) here. */
+/** What a page may load. Add the address of an outside service (analytics, maps) here. */
 const contentSecurityPolicy = [
   "default-src 'self'",
   // React needs eval for its error screens while developing.

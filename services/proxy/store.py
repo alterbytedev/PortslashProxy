@@ -4,14 +4,17 @@ import copy
 import fcntl
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
 from pathlib import Path
 
+import address
 import backends
 import nginx
 import routes
+import wizard
 from problem import Problem
 
 # The tests use other places. The service runs without these, so nobody can move them from outside.
@@ -19,6 +22,9 @@ FOLDER = Path(os.environ.get("PORTSLASH_FOLDER", "/etc/portslash"))
 CONFIG = Path(os.environ.get("PORTSLASH_CONFIG", "/etc/nginx/conf.d/portslash.conf"))
 TEST = shlex.split(os.environ.get("PORTSLASH_NGINX_TEST", "/usr/sbin/nginx -t"))
 RELOAD = shlex.split(os.environ.get("PORTSLASH_NGINX_RELOAD", "systemctl reload-or-restart nginx"))
+# The settings of the dashboard, which only reads them when it starts.
+DASHBOARD = Path(os.environ.get("PORTSLASH_DASHBOARD_ENV", "/opt/portslash/.env"))
+RESTART = shlex.split(os.environ.get("PORTSLASH_DASHBOARD_RESTART", "systemd-run --quiet --collect --on-active=2 systemctl restart portslash"))
 STATE = FOLDER / "routes.json"
 PASSWORDS = FOLDER / "passwords"
 NGINX_GROUP = "www-data"
@@ -38,7 +44,9 @@ def replace(path: Path, text: str, mode: int) -> None:
 def load() -> dict:
     if not STATE.exists():
         return copy.deepcopy(routes.START)
-    return json.loads(STATE.read_text())
+    state = json.loads(STATE.read_text())
+    # A setting that came later is not in an older file.
+    return {**copy.deepcopy(routes.START), **state, "settings": {**routes.START["settings"], **state["settings"]}}
 
 
 def give_to_nginx(path: Path) -> None:
@@ -57,7 +65,7 @@ def write_passwords(state: dict) -> set[str]:
     return set(wanted)
 
 
-def apply(state: dict) -> None:
+def apply(state: dict, ask_for: str | None = None) -> None:
     before = CONFIG.read_text() if CONFIG.exists() else None
 
     def go_back() -> None:
@@ -67,10 +75,15 @@ def apply(state: dict) -> None:
             replace(CONFIG, before, 0o644)
 
     used = write_passwords(state)
-    replace(CONFIG, nginx.write_config(state, str(PASSWORDS)), 0o644)
+    if state["settings"]["https_port"]:
+        address.make_own_certificate(FOLDER / "tls")
+    replace(CONFIG, nginx.write_config(state, FOLDER, ask_for), 0o644)
     try:
         test = subprocess.run(TEST, capture_output=True, text=True, timeout=30)
         if test.returncode != 0:
+            taken = re.search(r"bind\(\) to \S*:([0-9]+) failed", test.stderr)
+            if taken:
+                raise Problem(f"Another program uses port {taken[1]}, so nothing was changed.")
             raise Problem(f"Nginx refuses its settings, so nothing was changed:\n{test.stderr.strip()}")
         reload = subprocess.run(RELOAD, capture_output=True, text=True, timeout=60)
         if reload.returncode != 0:
@@ -84,28 +97,97 @@ def apply(state: dict) -> None:
             file.unlink()
 
 
-def handle(request: object) -> dict:
-    """One request, one answer. The dashboard and the terminal both come in here."""
-    if not isinstance(request, dict):
-        raise Problem("A request is a JSON object.")
-    action = request.get("action")
+def tell_dashboard(url: str) -> None:
+    """The dashboard has to know its address: for links, passkeys and where people go after signing in."""
+    if not DASHBOARD.exists():
+        return
+    old = DASHBOARD.read_text()
+    text = re.sub(r"(?m)^APP_URL=.*\n?", "", old) + f"APP_URL='{url}'\n"
+    owner = DASHBOARD.stat()
+    replace(DASHBOARD, text, owner.st_mode & 0o777)
+    if os.geteuid() == 0:
+        os.chown(DASHBOARD, owner.st_uid, owner.st_gid)
+    subprocess.run(RESTART, check=True, capture_output=True, timeout=30)
+
+
+def set_address(state: dict, request: dict) -> dict:
+    """`sure`: from the terminal or the installation, where nobody can lock themselves out."""
+    wanted = address.read(request.get("kind"), request.get("address"), state["settings"]["https_port"])
+    if wanted == state["address"]:
+        return {"url": wanted["url"], "token": None}
+    new = copy.deepcopy(state)
+    if wanted["kind"] == "domain":
+        domain, _ = address.split(wanted["url"])
+        if not (address.certificate_of(domain) / "fullchain.pem").exists():
+            address.check_name(domain)
+            address.CHALLENGES.mkdir(parents=True, exist_ok=True)
+            apply(state, ask_for=domain)
+            try:
+                address.ask_certificate(domain)
+            except BaseException:
+                apply(state)
+                raise
+    new["address"] = wanted
+    if request.get("sure") is True or state["address"] is None:
+        new["pending"], token = None, None
+    else:
+        token = address.wait_for(new, state["address"])
+    apply(new)
+    tell_dashboard(wanted["url"])
+    return {"url": wanted["url"], "token": token}
+
+
+def read_only(action: object, request: dict) -> dict | None:
     if action == "list":
         state = load()
-        return {"settings": state["settings"], "routes": [routes.for_people(route) for route in state["routes"]]}
+        pending = state["pending"] and state["pending"]["until"]
+        return {
+            "settings": state["settings"], "address": state["address"], "pending_until": pending,
+            "routes": [routes.for_people(route) for route in state["routes"]],
+        }  # fmt: skip
     if action == "status":
         return {"up": backends.which_are_up(load()["routes"])}
     if action == "test-backend":
         _, host, port = backends.parse(request.get("backend"))
         return {"up": backends.is_up(backends.look_up(host), port)}
-    if action not in routes.ACTIONS:
+    if action == "export":
+        return {"file": routes.show_all(load())}
+    if action == "setup-check":
+        return {"open": wizard.is_open(FOLDER, request.get("token"))}
+    return None
+
+
+def handle(request: object) -> dict:
+    """One request, one answer. The dashboard and the terminal both come in here."""
+    if not isinstance(request, dict):
+        raise Problem("A request is a JSON object.")
+    action = request.get("action")
+    answer = read_only(action, request)
+    if answer is not None:
+        return answer
+    if action not in (*routes.ACTIONS, "address", "confirm-address", "setup-open", "setup-close"):
         raise Problem(f"Unknown action: {action}")
 
     FOLDER.mkdir(parents=True, exist_ok=True)
     with open(FOLDER / "lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         state = load()
+        if action == "setup-open":
+            return {"token": wizard.open_with_new_key(FOLDER, replace)}
+        if action == "setup-close":
+            wizard.close(FOLDER)
+            return {}
+        if action == "address":
+            return set_address(state, request)
+        if action == "confirm-address":
+            confirmed = address.confirm(state, request.get("token"))
+            if confirmed:
+                replace(STATE, json.dumps(state, indent=2) + "\n", 0o600)
+            return {"confirmed": confirmed}
         new, route, warnings = routes.change(state, request)
         # The clock ticks every minute. Nginx only hears of it when something is different.
         if action != "tick" or new != state:
             apply(new)
+        if new["address"] and new["address"] != state["address"]:
+            tell_dashboard(new["address"]["url"])
     return {"route": route and routes.for_people(route), "warnings": warnings}

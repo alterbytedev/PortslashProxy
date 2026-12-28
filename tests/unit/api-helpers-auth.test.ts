@@ -1,9 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
-const { getPermissions } = vi.hoisted(() => ({ getPermissions: vi.fn() }));
-vi.mock("@/lib/server/permissions", () => ({ getPermissions }));
-
 vi.mock("@/lib/server/auth", () => ({
   getAuthUser: vi.fn(),
 }));
@@ -27,7 +24,6 @@ const baseUser = {
 describe("api-helpers auth wrappers", () => {
   beforeEach(() => {
     vi.mocked(getAuthUser).mockReset();
-    getPermissions.mockReset().mockResolvedValue(["app:dashboard"]);
   });
 
   it("withAuthUser returns 401 when unauthenticated", async () => {
@@ -59,8 +55,7 @@ describe("api-helpers auth wrappers", () => {
   });
 
   it("refuses a user who has not verified their email", async () => {
-    vi.mocked(getAuthUser).mockResolvedValue({ ...baseUser, emailVerified: false });
-    getPermissions.mockResolvedValue(["platform:users"]);
+    vi.mocked(getAuthUser).mockResolvedValue({ ...baseUser, superAdmin: true, emailVerified: false });
     const handler = vi.fn();
     const res = await withPermission(["platform:users"], handler)(new NextRequest("http://localhost/api/x"));
     expect(res.status).toBe(403);
@@ -78,8 +73,7 @@ describe("api-helpers auth wrappers", () => {
   });
 
   it("withPermission calls handler when user has permission", async () => {
-    const user = baseUser;
-    getPermissions.mockResolvedValue(["platform:users"]);
+    const user = { ...baseUser, superAdmin: true };
     vi.mocked(getAuthUser).mockResolvedValue(user);
     const handler = vi.fn(async () => new Response("ok"));
     const wrapped = withPermission(["platform:users"], handler);

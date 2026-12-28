@@ -14,7 +14,7 @@ function findFreePort(): Promise<number> {
   });
 }
 
-/** The production build with the filled database, and a super admin who is signed in. */
+/** The production build with the filled database, and an admin who is signed in. */
 export async function startApp() {
   if (!existsSync(".next/BUILD_ID")) throw new Error("There is no build yet. Use `npm run speed`, or `npm run build:app` first.");
   const watch = await watchDatabase(getSpeedDatabase());

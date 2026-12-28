@@ -51,7 +51,7 @@ describe("Auth (Better Auth)", () => {
     });
   });
 
-  it("makes nobody super admin unless the session says exactly so", async () => {
+  it("makes nobody an admin unless the session says exactly so", async () => {
     const user = { id: "u1", email: "a@b.com", emailVerified: true };
     for (const superAdmin of [undefined, null, "true", 1]) {
       vi.mocked(auth.api.getSession).mockResolvedValue({ session: { id: "s" }, user: { ...user, superAdmin } } as never);

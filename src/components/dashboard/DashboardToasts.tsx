@@ -25,6 +25,11 @@ export function DashboardToasts() {
       router.replace(`/dashboard${newParams.toString() ? `?${newParams.toString()}` : ""}`);
     }
 
+    if (searchParams.get("setup") === "done") {
+      toast.success("The setup is done. Add your first route.");
+      router.replace("/dashboard");
+    }
+
     if (error) {
       // The text comes from the address, so it is never shown as it is.
       toast.error(MESSAGES[error] ?? "Something went wrong with that link. Try again.");

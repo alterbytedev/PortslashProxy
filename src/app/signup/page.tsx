@@ -19,7 +19,7 @@ export default async function SignupPage() {
       description={
         signupEnabled
           ? "Enter your email and password to get started."
-          : "Only for people who were invited. Use the email address that got the invitation."
+          : "Sign-up is closed here. Ask an admin of this server for an account."
       }
       footer={
         <p className="w-full text-center text-sm text-muted-foreground">
@@ -28,7 +28,7 @@ export default async function SignupPage() {
         </p>
       }
     >
-      <SignupForm />
+      {signupEnabled && <SignupForm />}
     </AuthPageLayout>
   );
 }

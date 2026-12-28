@@ -11,15 +11,13 @@ const KEEP_DAYS = 90;
 const MAX_SHOWN = 30;
 
 export interface NewNotification {
-  /** What happened, in a few words: "You are now Admin in Acme". */
+  /** What happened, in a few words: "You are now an admin". */
   title: string;
   /** Shows instead of the title on a locked screen. Set it when the title holds an email address. */
   pushTitle?: string;
   text?: string;
   /** Page in the dashboard it is about. */
   href?: string;
-  /** Set it when only members may know. Someone who leaves no longer sees it. */
-  tenantId?: string;
 }
 
 /** The same after a change on the settings page and after a link from an email. */
@@ -47,43 +45,10 @@ export async function notify(userIds: string[], notification: NewNotification): 
   }
 }
 
-/** The admins of a tenant, except the person it is about. */
-export async function notifyManagers(tenantId: string, exceptUserId: string, notification: Omit<NewNotification, "tenantId">): Promise<void> {
-  try {
-    // All: every admin has to know.
-    const managers = await prisma.tenantMember.findMany({
-      where: { tenantId, role: "admin", userId: { not: exceptUserId } },
-      select: { userId: true },
-    });
-    await notify(managers.map(({ userId }) => userId), { ...notification, tenantId });
-  } catch (error) {
-    await reportError(error, "notification");
-  }
-}
-
-/** By address, for an invitation. Does not say whether there is an account: that is nobody's business. */
-export async function notifyAddress(email: string, notification: NewNotification): Promise<void> {
-  try {
-    const user = await prisma.user.findUnique({ where: { email, emailVerified: true }, select: { id: true } });
-    if (user) await notify([user.id], notification);
-  } catch (error) {
-    await reportError(error, "notification");
-  }
-}
-
-/** Takes a question back that was answered or withdrawn. By its address, so give each question one of its own. */
-export async function removeNotifications(href: string): Promise<void> {
-  try {
-    await prisma.notification.deleteMany({ where: { href } });
-  } catch (error) {
-    await reportError(error, "notification");
-  }
-}
-
 /** Newest first. The person comes from the session, never from the request. */
 export async function listNotifications(userId: string): Promise<NotificationRow[]> {
   const rows = await prisma.notification.findMany({
-    where: { userId, OR: [{ tenantId: null }, { tenant: { members: { some: { userId } } } }] },
+    where: { userId },
     orderBy: { createdAt: "desc" },
     take: MAX_SHOWN,
     select: { id: true, title: true, text: true, href: true, readAt: true, createdAt: true },

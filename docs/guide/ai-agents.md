@@ -22,7 +22,6 @@ There are five, and the agent picks one by itself:
 | --- | --- | --- |
 | Something new, or something that works differently | `build-feature` | After the spec, before any code, and after splitting it into tasks. Not for small changes |
 | The next piece of a feature with tasks | `next-task` | After every task |
-| Work together with Python or a tool of others | `connect-system` | After it chose the way, for a new system, a new package or personal data |
 | Something repaired | `fix-bug` | Only when it cannot make the problem happen |
 | A second look at a change | `review-change` | At the end. It reports and changes nothing |
 | A security audit | `security-audit` | At the end. It writes a report and changes nothing |
@@ -50,9 +49,9 @@ long one, and a strong model only has to think once.
 | Work | Model |
 | --- | --- |
 | Spec, splitting into tasks, connecting another system for the first time | Opus |
-| Tasks marked "strong model": sign-in, permissions, data of tenants | Opus |
+| Tasks marked "strong model": sign-in, permissions, the proxy | Opus |
 | All other tasks, texts, small changes to a screen, fixing a bug that has a clear error | Sonnet |
-| Review of sign-in, permissions, tenants or a change of the database | Opus |
+| Review of sign-in, permissions, the proxy or a change of the database | Opus |
 | Any other review | Sonnet |
 | Sonnet failed twice on the same problem | Opus, in a new session. It finds the notes |
 
@@ -61,7 +60,6 @@ medium effort. In Cursor and Codex, choose the model when you start a new chat.
 
 **What else helps**
 
-- A list of records: `npm run generate:feature` writes it without any AI, see the [developer guide](./developer-guide.md#add-a-list-people-can-edit).
 - Name the file or page you mean. Searching is what an agent spends most on.
 - Going in circles? Do not explain again. Ask for the notes, and start a new session.
 - Long tests run only [when you ask](../../README.md#on-demand).

@@ -2,15 +2,13 @@
 
 import { useState } from "react";
 import { ServerTable, type DataTableColumn } from "@/components/ui";
-import { useTenantWords } from "@/components/providers/tenant-words-provider";
 import { useServerTable } from "@/hooks";
-import type { TenantWords } from "@/lib/tenant-words";
 import { formatDate } from "@/lib/utils";
-import { RANKS } from "@/lib/rbac";
+import { getRoleName } from "@/lib/rbac";
 import { UserDetails, UserStatus } from "./UserDetails";
-import { getRoleLabel, USERS, type UserRow } from "./users";
+import { USERS, type UserRow } from "./users";
 
-const getColumns = (words: TenantWords): DataTableColumn<UserRow>[] => [
+const COLUMNS: DataTableColumn<UserRow>[] = [
   {
     key: "name",
     header: "Name",
@@ -26,21 +24,11 @@ const getColumns = (words: TenantWords): DataTableColumn<UserRow>[] => [
     sortable: true,
     cell: (user) => user.email,
   },
-  ...(words.multiTenant
-    ? [
-        {
-          key: "tenant",
-          header: "Tenant",
-          mobile: "hidden" as const,
-          cell: (user: UserRow) => user.membership?.tenant.name ?? <span className="text-muted-foreground">None yet</span>,
-        },
-      ]
-    : []),
   {
     key: "role",
     header: "Role",
     mobile: "end",
-    cell: (user) => getRoleLabel(user, words),
+    cell: getRoleName,
   },
   {
     key: "status",
@@ -57,13 +45,13 @@ const getColumns = (words: TenantWords): DataTableColumn<UserRow>[] => [
   },
 ];
 
-const getFilters = (words: TenantWords) => [
+const FILTERS = [
   {
     key: "role",
     label: "Role",
     options: [
-      ...RANKS.map((rank) => ({ value: rank as string, label: words.roles[rank] })),
-      { value: "none", label: "No role yet" },
+      { value: "admin", label: "Admin" },
+      { value: "visitor", label: "Visitor" },
     ],
   },
   {
@@ -77,7 +65,6 @@ const getFilters = (words: TenantWords) => [
 ];
 
 export function UserTable({ currentUserId }: { currentUserId: string }) {
-  const words = useTenantWords();
   const list = useServerTable<UserRow>(USERS, { sort: { key: "email", descending: false } });
   const [opened, setOpened] = useState<UserRow>();
   // Fresh after a change. Someone who is on another page by now stays open.
@@ -88,12 +75,12 @@ export function UserTable({ currentUserId }: { currentUserId: string }) {
       <ServerTable
         list={list}
         className="flex-1"
-        columns={getColumns(words)}
+        columns={COLUMNS}
         getRowId={(user) => user.id}
-        emptyMessage="No users yet."
+        emptyMessage="No accounts yet."
         hasSearch
         searchPlaceholder="Search name or email"
-        filters={getFilters(words)}
+        filters={FILTERS}
         onRowSelect={(user) => setOpened(user)}
         selectedId={selected?.id}
       />

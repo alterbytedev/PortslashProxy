@@ -41,27 +41,24 @@ describe("user.service", () => {
       expect(JSON.stringify(query.select)).not.toMatch(/account|password|session/);
     });
 
-    it("finds people by their role in a tenant, and people without one", async () => {
-      const page = { skip: 0, take: 20, sort: "name", order: "asc" } as const;
-      await listUserPage({ ...page, role: "viewer" });
-      await listUserPage({ ...page, role: "none" });
-      const wheres = vi.mocked(prisma.user.findMany).mock.calls.map(([query]) => query!.where!.membership);
-      expect(wheres).toEqual([{ role: "viewer" }, null]);
+    it("finds the admins", async () => {
+      await listUserPage({ skip: 0, take: 20, sort: "name", order: "asc", superAdmin: true });
+      expect(vi.mocked(prisma.user.findMany).mock.calls[0][0]!.where).toMatchObject({ superAdmin: true });
     });
   });
 
   describe("addUser", () => {
     it("creates a user without a password", async () => {
-      vi.mocked(prisma.$transaction).mockImplementation(((run: (tx: unknown) => unknown) => run(prisma)) as never);
       vi.mocked(prisma.user.create).mockResolvedValue({} as never);
 
-      await addUser("new@example.com");
+      await addUser("new@example.com", false);
 
       expect(prisma.user.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
             email: "new@example.com",
             name: "new",
+            superAdmin: false,
           }),
         }),
       );

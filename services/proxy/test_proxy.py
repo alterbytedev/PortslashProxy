@@ -23,6 +23,11 @@ os.environ |= {
     "PORTSLASH_FOLDER": str(FOLDER / "state"),
     "PORTSLASH_CONFIG": str(FOLDER / "portslash.conf"),
     "PORTSLASH_NGINX_TEST": f"{RUN} -t",
+    "PORTSLASH_CERTIFICATES": str(FOLDER / "live"),
+    "PORTSLASH_CHALLENGES": str(FOLDER / "challenges"),
+    "PORTSLASH_CERTBOT": f"{FOLDER}/certbot",
+    "PORTSLASH_DASHBOARD_ENV": str(FOLDER / "dashboard.env"),
+    "PORTSLASH_DASHBOARD_RESTART": f"touch {FOLDER}/restarted",
     "PORTSLASH_NGINX_RELOAD": f"{RUN} -s reload",
 }
 sys.path.insert(0, str(HERE))

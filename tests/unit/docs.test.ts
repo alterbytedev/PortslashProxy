@@ -129,7 +129,7 @@ describe("documentation", () => {
   });
 
   it("has scripts that Bash can read", () => {
-    for (const name of ["check.sh", "install-dev.sh", "install-production.sh"]) {
+    for (const name of ["check.sh", "install-dev.sh"]) {
       expect(() => execFileSync("bash", ["-n", join(root, "scripts", name)], { stdio: "pipe" }), name).not.toThrow();
     }
   });
@@ -153,7 +153,7 @@ describe("documentation", () => {
       .map((name) => `npx playwright test ${name.replace(".spec.ts", "")}\``);
     const scripts = Object.keys(JSON.parse(read("package.json")).scripts)
       // Python takes a second and is part of the check.
-      .filter((name) => /^(test:|speed|check)/.test(name) && name !== "test:automation")
+      .filter((name) => /^(test:|speed|check)/.test(name))
       .map((name) => `npm run ${name}\``);
     const missing = [...browser, ...scripts].filter((command) => !section.includes(command));
     expect(missing, "Add a row to Tests in README.md, see docs/ai/quality.md").toEqual([]);

@@ -10,7 +10,7 @@ public ones, large and at the width of a phone, and checks what a test can see. 
 `nav.ts` is checked by itself.
 
 ```bash
-PAGES=/dashboard/tenant,/login npx playwright test pages   # the pages you changed: automatic, half a minute, with pictures in test-results/pages
+PAGES=/dashboard/platform/users,/login npx playwright test pages   # the pages you changed: automatic, half a minute, with pictures in test-results/pages
 npx playwright test pages                                  # all: on demand, after a change to ui, layout or globals.css
 ```
 
@@ -20,7 +20,7 @@ npx playwright test pages                                  # all: on demand, aft
 | --- | --- |
 | Too little contrast | `text-muted-foreground` instead of a colour with `/60` |
 | A button or field without a name | `aria-label` on an icon button, `FormField` around a field |
-| The name differs from the words on it | Leave `aria-label` out, or let it start with the visible words: "Invite admin to Acme" |
+| The name differs from the words on it | Leave `aria-label` out, or let it start with the visible words: "Remove shop" |
 | A link in a sentence that only differs in colour | Underline it |
 | Something to tap that is too small | The sizes of `Button`; `pointer-coarse:` for your own |
 | Something that scrolls and the keyboard cannot reach | `tabIndex={0}`, as in `code.tsx` |

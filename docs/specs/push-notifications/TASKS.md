@@ -19,7 +19,7 @@ How to split: [features.md](../../ai/features.md#2-tasks).
 - **Do:** `npm install web-push` and `npm install -D @types/web-push`. `sendPush(userIds, message)` sends to devices whose session has not expired; the message is `{ title, href }`, never `text`. 404 and 410 delete the device; other failures are reported with the kind `push`, without address or keys. Each send has a time limit of 10 seconds. `notify()` calls it after saving, with `sendInBackground`. `NewNotification` gets `pushTitle`; set it in `tenant-actions.ts` for every title with an email address: "Someone joined Acme", "Someone left Acme".
 - **Change:** `src/lib/server/services/push.service.ts`, `src/lib/server/services/notification.service.ts`, `src/lib/server/tenant-actions.ts`, `eslint.config.mjs`, `tests/unit/push.test.ts`
 - **Copy from:** `src/lib/server/services/notification.service.ts`, for errors that never stop the change
-- **Read:** [Rows that belong to a tenant](../../ai/backend.md#rows-that-belong-to-a-tenant)
+- **Read:** [Rows of a person](../../ai/backend.md#rows-of-a-person)
 - **Not in this task:** saving a device, the screen
 - **Check:** `npx vitest run tests/unit/push.test.ts`
 

@@ -12,7 +12,7 @@ Someone who never saw this conversation does it, so write names and paths, not "
 ## [ ] 1. <What exists when it is done>
 
 - **Proves:** <AC-1, AC-2>
-- **Do:** <the steps. With a table: the whole `npm run generate:feature` command>
+- **Do:** <the steps.>
 - **Change:** <each path>
 - **Copy from:** <the file that is most like it, and what of it>
 - **Read:** <one or two links to a heading, not whole files>

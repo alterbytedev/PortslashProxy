@@ -33,7 +33,6 @@ from `@/components/layout`, the charts and the two editors from `@/components/ui
 | One thing that stands on its own | `Card`, never inside another card |
 | Pictures or optional reading to step through | `Carousel`. Never for something people must see |
 | Position in a process with named steps | `Stepper` |
-| Work that goes on in the background | `TaskList` with `useBackgroundTasks`, see [background-tasks.md](./background-tasks.md) |
 | How much is done, or used of a limit | `Progress`, `ProgressRing` in tight spaces |
 | What happened, newest first; comments | `Timeline` |
 | A place with no records yet | `EmptyState` |

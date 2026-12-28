@@ -6,18 +6,16 @@ import { UserStatus } from "@/components/dashboard/platform/UserDetails";
 import { Page } from "@/components/layout/Page";
 import { SettingsSection } from "@/components/layout/SettingsSection";
 import { DescriptionList } from "@/components/ui/description-list";
+import { getRoleName } from "@/lib/rbac";
 import { isImpersonated, requirePageAccess } from "@/lib/server/auth";
 import { getPushPublicKey } from "@/lib/server/services/push.service";
-import { isPasskeyAllowed, isTwoFactorAllowed, readTenantWords } from "@/lib/server/site-config";
-import { findTenant } from "@/lib/server/tenant";
+import { isPasskeyAllowed, isTwoFactorAllowed } from "@/lib/server/site-config";
 
-export const metadata: Metadata = { title: "Account settings" };
+export const metadata: Metadata = { title: "My account" };
 
 export default async function SettingsPage() {
   const user = await requirePageAccess("/dashboard/settings");
-  const [tenant, words, twoFactorAllowed, passkeyAllowed, impersonated] = await Promise.all([
-    findTenant(user.id),
-    readTenantWords(),
+  const [twoFactorAllowed, passkeyAllowed, impersonated] = await Promise.all([
     isTwoFactorAllowed(),
     isPasskeyAllowed(),
     isImpersonated(),
@@ -27,7 +25,7 @@ export default async function SettingsPage() {
 
   return (
     <Page
-      title="Account settings"
+      title="My account"
       description="Your profile and how you sign in."
     >
       <SettingsSection title="Profile" description="Who you are here and what you can do.">
@@ -39,8 +37,7 @@ export default async function SettingsPage() {
               label: "Email status",
               value: <UserStatus verified={user.emailVerified} />,
             },
-            ...(words.multiTenant ? [{ label: "Tenant", value: tenant?.name ?? "None" }] : []),
-            { label: "Role", value: words.roles[tenant?.rank ?? "super-admin"] },
+            { label: "Role", value: getRoleName(user) },
           ]}
         />
       </SettingsSection>

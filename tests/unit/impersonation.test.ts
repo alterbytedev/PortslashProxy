@@ -56,7 +56,7 @@ beforeEach(async () => {
   jar = new Map();
 });
 
-/** The super admin who looks with the session of this browser. */
+/** The admin who looks with the session of this browser. */
 const impersonatedBy = async () => (await (await call("/get-session")).json())?.session.impersonatedBy ?? undefined;
 
 describe("looking as someone else", () => {
@@ -69,7 +69,7 @@ describe("looking as someone else", () => {
     expect(await whoAmI()).toBe("boss@example.com");
   });
 
-  it("is only for super admins, and never as another one", async () => {
+  it("is only for admins, and never as another one", async () => {
     await signIn("ana@example.com");
     expect((await call("/impersonation/start", { userId: idOf("boss@example.com") })).status).toBe(403);
     jar = new Map();
@@ -94,7 +94,7 @@ describe("looking as someone else", () => {
     expect(await whoAmI()).toBe("ana@example.com");
   });
 
-  /** The super admin removes the cookie in the tools of the browser: the session must still be known. */
+  /** The admin removes the cookie in the tools of the browser: the session must still be known. */
   it("stays limited without the cookie", async () => {
     await signIn("boss@example.com");
     await call("/impersonation/start", { userId: idOf("ana@example.com") });

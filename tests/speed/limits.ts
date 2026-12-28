@@ -28,16 +28,13 @@ export const CHANGE: Limits = { steps: 14, queries: 14, slowest: 100, scans: [] 
 
 /** Only with a reason that stays true. Slower without a good reason is what this has to stop. */
 export const PAGE_EXCEPTIONS: Record<string, Partial<PageLimits>> = {
-  // Counts the people without a tenant. Only super admins open it.
-  "/dashboard/platform/site": { scans: ["User", "TenantMember"] },
   // The error, its events, and then the addresses of the people in them.
   "/dashboard/platform/errors/[id]": { steps: 7 },
 };
 
-/** A total, and a search for a part of a word, look at every row. Only super admins ask for these. */
+/** A total, and a search for a part of a word, look at every row. Only admins ask for these. */
 export const API_EXCEPTIONS: Record<string, Partial<Limits>> = {
   "/api/platform/errors": { scans: ["ErrorEvent"] },
-  "/api/platform/tenants": { scans: ["Tenant", "TenantMember"] },
   "/api/platform/users": { scans: ["User"] },
 };
 

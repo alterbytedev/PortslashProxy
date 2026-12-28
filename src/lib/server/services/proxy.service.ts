@@ -3,11 +3,12 @@ import "server-only";
 import { connect } from "node:net";
 import { env } from "@/config/env";
 import { RuleError } from "@/lib/server/rules";
-import type { ProxyRoute, ProxySettings } from "@/lib/types";
+import type { ProxyRoute, ProxySettings, ServerAddress } from "@/lib/types";
+import type { AddressForm, DefaultsForm } from "@/lib/validation/server";
 import type { RouteForm } from "@/lib/validation/route";
 
-/** Nginx tests its settings and reloads before the answer comes. */
-const PATIENCE_MS = 95_000;
+/** Nginx tests its settings and reloads before the answer comes, and a first certificate takes a while. */
+const PATIENCE_MS = 280_000;
 
 /** What the proxy calls a field, and what the form calls it. */
 const FIELDS: Readonly<Record<string, string>> = {
@@ -42,7 +43,13 @@ async function ask<T>(request: Record<string, unknown>): Promise<T> {
 }
 
 export function listRoutes() {
-  return ask<{ routes: ProxyRoute[]; settings: ProxySettings }>({ action: "list" });
+  return ask<{
+    routes: ProxyRoute[];
+    settings: ProxySettings;
+    address: ServerAddress | null;
+    /** Until when someone has to open the new address, as Unix counts. */
+    pending_until: number | null;
+  }>({ action: "list" });
 }
 
 /** Whether each backend answers, by the name of the route. */
@@ -81,4 +88,35 @@ export function setRouteEnabled(name: string, enabled: boolean) {
 
 export function removeRoute(name: string) {
   return ask<Changed>({ action: "remove", name });
+}
+
+export function saveDefaults({ access, maxUploadMb, timeout }: Partial<DefaultsForm>) {
+  return ask<Changed>({ action: "settings", access, max_upload_mb: maxUploadMb, timeout });
+}
+
+/** The new address goes away after two minutes, unless `confirmAddress` gets the token. Null: nothing changed. */
+export function changeAddress({ kind, address }: AddressForm) {
+  return ask<{ url: string; token: string | null }>({ action: "address", kind, address });
+}
+
+export async function confirmAddress(token: string) {
+  return (await ask<{ confirmed: boolean }>({ action: "confirm-address", token })).confirmed;
+}
+
+/** All routes and their settings, with the scrambled passwords. */
+export async function exportRoutes() {
+  return (await ask<{ file: unknown }>({ action: "export" })).file;
+}
+
+export function importRoutes(file: unknown) {
+  return ask<Changed>({ action: "import", file });
+}
+
+/** Whether this is the key of the wizard, and the wizard was not finished. */
+export async function isSetupOpen(key: string) {
+  return (await ask<{ open: boolean }>({ action: "setup-check", token: key })).open;
+}
+
+export async function closeSetup() {
+  await ask({ action: "setup-close" });
 }

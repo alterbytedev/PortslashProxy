@@ -24,7 +24,6 @@ export const RATE_LIMITS = {
   "forgot-password": { max: 5, seconds: 15 * MINUTE },
   /** Reset links that one admin sends to others. */
   "admin-reset": { max: 20, seconds: 60 * MINUTE },
-  "tenant-invite": { max: 20, seconds: 60 * MINUTE },
   "browser-error": { max: 20, seconds: MINUTE },
   /** Page speed reports. Apart from "api", so measuring never blocks the app of a busy office. */
   "web-vital": { max: 120, seconds: MINUTE },

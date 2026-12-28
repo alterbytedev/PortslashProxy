@@ -6,7 +6,7 @@
  * injects that env for you.
  */
 import { test, expect } from "@playwright/test";
-import { closeSignup, deleteUser, inviteToNewTenant, markUserEmailVerified } from "./prepare-user";
+import { deleteUser, markUserEmailVerified, setSignup } from "./prepare-user";
 import {
   expectLoggedInDashboard,
   expectLoggedInVerifyEmail,
@@ -22,11 +22,13 @@ const TEST_PASSWORD = "password123";
 test.describe.configure({ mode: "serial", timeout: 120_000 });
 
 test.describe("Auth and Authorization flows", () => {
-  // With one tenant, a tenant that stays behind would take the people of the next run.
-  test.afterAll(() => deleteUser(TEST_EMAIL));
+  test.afterAll(async () => {
+    await setSignup(false);
+    await deleteUser(TEST_EMAIL);
+  });
 
-  test("nobody can sign up without an invitation while sign-up is closed", async ({ page }) => {
-    await closeSignup();
+  test("nobody can sign up while sign-up is closed", async ({ page }) => {
+    await setSignup(false);
     await page.goto("/portslash/signup");
     await page.getByLabel("Email").fill(TEST_EMAIL);
     await page.getByLabel("Password").fill(TEST_PASSWORD);
@@ -37,7 +39,7 @@ test.describe("Auth and Authorization flows", () => {
   test("signup sets session and lands on verify-email; resend succeeds or is rate-limited", async ({
     page,
   }) => {
-    await inviteToNewTenant(TEST_EMAIL, "E2E Ltd");
+    await setSignup(true);
     await submitSignup(page, TEST_EMAIL, TEST_PASSWORD);
     await expect(page.getByRole("heading", { name: /check your email/i })).toBeVisible();
     await expect(page.getByText(TEST_EMAIL)).toBeVisible();
@@ -86,14 +88,14 @@ test.describe("Auth and Authorization flows", () => {
     await expect(page).toHaveURL(/\/login/);
   });
 
-  test("a verified user joins the only tenant with the role of the invitation", async ({ page }) => {
+  test("a verified visitor sees the apps", async ({ page }) => {
     await markUserEmailVerified(TEST_EMAIL);
     await submitLogin(page, TEST_EMAIL, TEST_PASSWORD);
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole("heading", { name: "Apps" })).toBeVisible();
   });
 
-  test("a tenant admin is forbidden from platform pages", async ({ page }) => {
+  test("a visitor is forbidden from the pages of admins", async ({ page }) => {
     await submitLogin(page, TEST_EMAIL, TEST_PASSWORD);
     await expectLoggedInDashboard(page);
 
@@ -104,20 +106,6 @@ test.describe("Auth and Authorization flows", () => {
     await expect(page).toHaveURL(/\/forbidden$/);
   });
 
-  test("a tenant admin invites someone and takes it back", async ({ page }) => {
-    await submitLogin(page, TEST_EMAIL, TEST_PASSWORD);
-    await expectLoggedInDashboard(page);
-    await page.goto("/portslash/dashboard/tenant");
-    const invited = `guest-${TEST_EMAIL}`;
-    await page.getByRole("button", { name: "Add member" }).click();
-    await page.getByRole("dialog").getByLabel("Email").fill(invited);
-    await page.getByRole("button", { name: "Send invitation" }).click();
-    await expect(page.getByRole("main").getByText(invited).first()).toBeVisible();
-
-    await page.getByRole("button", { name: `Withdraw the invitation of ${invited}` }).click();
-    await expect(page.getByRole("main").getByText(invited)).toBeHidden();
-  });
-
   test("authenticated user can access standard routes", async ({ page }) => {
     await submitLogin(page, TEST_EMAIL, TEST_PASSWORD);
     await expectLoggedInDashboard(page);
@@ -126,7 +114,7 @@ test.describe("Auth and Authorization flows", () => {
       waitUntil: "domcontentloaded",
     });
     await expect(
-      page.getByRole("heading", { name: /account settings/i })
+      page.getByRole("heading", { name: /my account/i })
     ).toBeVisible();
   });
 

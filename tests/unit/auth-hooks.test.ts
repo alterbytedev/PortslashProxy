@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { isSignupAllowed, checkAuthRateLimit } = vi.hoisted(() => ({
-  isSignupAllowed: vi.fn(),
+const { isSignupEnabled, checkAuthRateLimit } = vi.hoisted(() => ({
+  isSignupEnabled: vi.fn(),
   checkAuthRateLimit: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/server/rate-limit", async () => (await import("./mocks")).rateLimitMock({ checkAuthRateLimit }));
-vi.mock("@/lib/server/services/tenancy.service", async (original) => ({
+vi.mock("@/lib/server/site-config", async (original) => ({
   ...(await original<object>()),
-  isSignupAllowed,
+  isSignupEnabled,
 }));
 
 import { auth } from "@/lib/server/better-auth";
@@ -26,15 +26,14 @@ function call(path: string, extra: object = {}) {
 }
 
 beforeEach(() => {
-  isSignupAllowed.mockResolvedValue(true);
+  isSignupEnabled.mockResolvedValue(true);
   checkAuthRateLimit.mockResolvedValue({});
 });
 
 describe("direct calls to /api/auth", () => {
   it("refuses sign-up when it is turned off", async () => {
-    isSignupAllowed.mockResolvedValue(false);
+    isSignupEnabled.mockResolvedValue(false);
     expect((await call("/sign-up/email")).status).toBe(403);
-    expect(isSignupAllowed).toHaveBeenLastCalledWith("a@example.com");
   });
 
   it("checks sign-up as usual when it is on", async () => {

@@ -2,10 +2,9 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { isAllowed, type Permission } from "@/lib/rbac";
+import { getPermissions, isAllowed, type Permission } from "@/lib/rbac";
 import type { AuthUser } from "./auth";
 import { getAuthUser } from "./auth";
-import { getPermissions } from "./permissions";
 import { checkApiRateLimit } from "./rate-limit";
 import type { z } from "zod";
 
@@ -93,7 +92,7 @@ export function withPermission<R extends Response, Context = void>(
   options: { mode: "any" | "all" } = { mode: "all" }
 ): Wrapped<R, Context> {
   return withAuthUser<Response, Context>(async (request: NextRequest, user: AuthUser, context: Context) => {
-    if (!isAllowed(await getPermissions(user), permissions, options.mode)) {
+    if (!isAllowed(getPermissions(user), permissions, options.mode)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     return handler(request, user, context);
@@ -149,7 +148,7 @@ const MAX_SKIP = 100_000;
 /**
  * Parses _start and _end query params into safe skip/take for list APIs.
  * Handles NaN and enforces the page size. Past MAX_SKIP the page is empty: counting
- * that far is slow, so a list that long needs a search or a cursor (`listActivity`).
+ * that far is slow, so a list that long needs a search or a cursor (`listSecurityEvents`).
  */
 export function parsePagination(searchParams: URLSearchParams): {
   skip: number;

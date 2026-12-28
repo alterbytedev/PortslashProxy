@@ -18,17 +18,15 @@ model User {
   image             String?
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
-  /// Runs the platform: tenants, users, roles, site settings, errors. Gives no access to the data of tenants
+  /// An admin: manages everything. Others are visitors, who only open apps
   superAdmin        Boolean            @default(false)
   sessions          Session[]
   accounts          Account[]
-  /// Second step at sign-in, see the security section of account settings. Only when the site allows it.
+  /// Second step at sign-in, see the security section of My account. Only when the site allows it.
   twoFactorEnabled  Boolean            @default(false) @map("two_factor_enabled")
   twoFactors        TwoFactor[]
   passkeys          Passkey[]
-  membership        TenantMember?
   notifications     Notification[]
-  tasks             BackgroundTask[]
   pushSubscriptions PushSubscription[]
 
   @@unique([email])
@@ -46,7 +44,7 @@ model Session {
   userId            String
   /// Signed in through another website: its session there, or the person. Signing out there ends these. See sso.service.ts
   ssoSession        String?
-  /// The super admin who looks at the site as this person. See impersonation.ts
+  /// The admin who looks at the site as this person. See impersonation.ts
   impersonatedBy    String?
   user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   pushSubscriptions PushSubscription[]
@@ -110,8 +108,7 @@ model Verification {
   @@map("Verification")
 }
 
-/// Who may do something, where it differs from the default in src/config/nav.ts
-/// Who signed in or failed to, and who changed access. For the platform, not for one tenant. See security-log.service.ts
+/// Who signed in or failed to, and who changed access. See security-log.service.ts
 model SecurityEvent {
   id        String   @id @default(cuid())
   action    String
@@ -125,29 +122,27 @@ model SecurityEvent {
   @@index([createdAt, id])
 }
 
-model RoleAccess {
-  permission String   @id
-  /// The lowest role that has it: "viewer", "operator" or "admin"
-  role       String
-  updatedAt  DateTime @updatedAt
-}
-
 model SiteConfig {
   id                    String   @id @default(cuid())
-  /// Closed at first: people join by invitation, and an invited address can always sign up
+  /// Closed at first: an admin adds people
   signupEnabled         Boolean  @default(false) @map("signup_enabled")
-  /// False: one tenant, and everyone is in it. See tenancy.service.ts
-  multiTenant           Boolean  @default(false) @map("multi_tenant")
-  /// "viewer" or "operator", for people who join the only tenant by themselves
-  newUserRole           String   @default("viewer") @map("new_user_role")
   forgotPasswordEnabled Boolean  @default(true) @map("forgot_password_enabled")
   /// Off at first: people may add a second step at sign-in only when an admin turns it on
   twoFactorEnabled      Boolean  @default(false) @map("two_factor_enabled_site")
   /// Off at first: people may add a passkey, and sign in with it, only when an admin turns it on
   passkeyEnabled        Boolean  @default(false) @map("passkey_enabled")
-  /// "none", "stripe" or "xendit". The keys of each stay in the environment, see src/config/payments.ts
-  paymentProvider       String   @default("none") @map("payment_provider")
   updatedAt             DateTime @updatedAt
+}
+
+/// How this server sends email, one row at most. Apart from SiteConfig, which pages hand to the browser. See email.ts
+model EmailConfig {
+  id        String   @id
+  host      String
+  port      Int
+  user      String
+  pass      String
+  from      String
+  updatedAt DateTime @updatedAt
 }
 
 /// Attempts per visitor, see src/lib/server/rate-limit.ts
@@ -157,17 +152,6 @@ model RateLimit {
   resetAt DateTime @db.Timestamptz(3)
 
   @@index([resetAt])
-}
-
-/// A message of another system that was handled, so it is not handled again. See webhook.service.ts
-model WebhookMessage {
-  /// Its name in src/config/webhooks.ts
-  sender     String
-  id         String
-  receivedAt DateTime @default(now())
-
-  @@id([sender, id])
-  @@index([receivedAt])
 }
 
 /// One kind of error. The same error again adds an event, see error.service.ts
@@ -213,61 +197,10 @@ model ErrorEvent {
   @@index([issueId, createdAt])
 }
 
-/// A tenant: the customer that data belongs to. Only a super admin makes one
-model Tenant {
-  id        String   @id @default(cuid())
-  name      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  members         TenantMember[]
-  invites         TenantInvite[]
-  activity        ActivityLog[]
-  notifications   Notification[]
-  tasks           BackgroundTask[]
-  payments        Payment[]
-}
-
-model TenantMember {
-  id        String   @id @default(cuid())
-  tenantId  String
-  /// Unique, so a person is in one tenant, also after two clicks at once
-  userId    String   @unique
-  /// "admin", "operator" or "viewer"
-  role      String
-  createdAt DateTime @default(now())
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([tenantId, userId])
-}
-
-/// What happened in a tenant. Entries older than 90 days go, see activity.service.ts
-model ActivityLog {
-  id        String   @id @default(cuid())
-  tenantId  String
-  /// Email at the time. No relation, so the entry stays when the account is deleted
-  actor     String
-  actorId   String?
-  /// "member.removed", "invoice.deleted": area and verb, for filtering later
-  action    String
-  /// The sentence after the actor: "removed ana@example.com"
-  summary   String
-  createdAt DateTime @default(now())
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
-  /// The order of the list, so a page is read straight from the index
-  @@index([tenantId, createdAt(sort: Desc), id(sort: Desc)])
-}
-
 /// Something a person has to know, shown under the bell. See notification.service.ts
 model Notification {
   id        String    @id @default(cuid())
   userId    String
-  /// Set when it is about the inside of a tenant: only shown while the person is a member
-  tenantId  String?
   title     String
   text      String?
   /// Page in the dashboard it is about
@@ -275,61 +208,9 @@ model Notification {
   readAt    DateTime?
   createdAt DateTime  @default(now())
 
-  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt(sort: Desc)])
-  @@index([tenantId])
-  /// To take a question back that was answered, see removeNotifications
-  @@index([href])
-}
-
-/// Work that goes on after the answer, one small step at a time. See background-task.service.ts
-model BackgroundTask {
-  id         String   @id @default(cuid())
-  tenantId   String
-  /// Who started it. Only this person sees it
-  userId     String
-  /// Its name in src/config/background-tasks.ts
-  kind       String
-  input      Json
-  /// "running", "paused", "succeeded", "failed" or "cancelled"
-  status     String   @default("running")
-  /// Steps that are finished. A task goes on from here
-  done       Int      @default(0)
-  total      Int
-  /// For the person: what went wrong
-  error      String?
-  /// How often it was started. Above 1 after "Try again"
-  attempt    Int      @default(1)
-  /// The one that may work on it. Another one after every start, so two never do
-  runId      String
-  /// Nothing heard until then: whoever worked on it is gone
-  aliveUntil DateTime
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, tenantId, createdAt(sort: Desc)])
-  @@index([tenantId])
-}
-
-model TenantInvite {
-  id        String   @id @default(cuid())
-  tenantId  String
-  email     String
-  role      String
-  expiresAt DateTime
-  createdAt DateTime @default(now())
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
-  @@unique([tenantId, email])
-  @@index([email])
-  /// Every new invitation clears out the expired ones
-  @@index([expiresAt])
 }
 
 /// The second step at sign-in: the secret of an authenticator app, and the backup codes. See better-auth two-factor.
@@ -366,32 +247,4 @@ model Passkey {
   @@index([credentialID])
   @@index([userId])
   @@map("Passkey")
-}
-
-/// A payment or a subscription of a tenant, made with the provider chosen in the site settings. See payment.service.ts
-model Payment {
-  id             String   @id @default(cuid())
-  tenantId       String
-  /// "stripe" or "xendit"
-  provider       String
-  /// The plan of src/config/payments.ts
-  planId         String
-  /// "payment" (once) or "subscription" (repeats, Stripe only)
-  mode           String
-  /// "pending", "paid", "active", "ending" (runs until the month is over), "past_due", "canceled" or "failed"
-  status         String   @default("pending")
-  /// In the smallest unit of the currency: cents, or whole rupiah
-  amount         Int
-  currency       String
-  /// Our own reference, given to the provider, so a message from the provider finds its row
-  externalId     String   @unique
-  /// Stripe only: the subscription, once it exists
-  subscriptionId String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
-  @@index([tenantId, createdAt])
-  @@index([subscriptionId])
 }

@@ -49,7 +49,7 @@ something or hides our own work.
 ## What the test checks
 
 `tests/unit/maintainability.test.ts` runs with `npm test` and `npm run check`. It
-fails on replaced words, on roles, permissions, settings or database queries
+fails on replaced words, on roles, settings or database queries
 outside their place, on imports in the wrong direction, on files above 350 lines,
 unused exports, rules of ESLint or TypeScript that are turned off, and `TODO`.
 

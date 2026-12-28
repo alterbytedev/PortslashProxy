@@ -2,13 +2,11 @@ import "server-only";
 
 import { cache } from "react";
 import { headers } from "next/headers";
-import { PATH_HEADER, VERIFY_EMAIL_PATH, WELCOME_PATH } from "@/config/auth-paths";
+import { PATH_HEADER, VERIFY_EMAIL_PATH } from "@/config/auth-paths";
 import { dashboardNav, type DashboardPath } from "@/config/nav";
-import { isAllowed, type Permission } from "@/lib/rbac";
+import { getPermissions, isAllowed, type Permission } from "@/lib/rbac";
 import { auth } from "./better-auth";
-import { getPermissions } from "./permissions";
 import { recordError } from "./services/error.service";
-import { findTenant } from "./tenant";
 
 /**
  * Stale session cookie + missing DB row, schema drift, or DB reset causes
@@ -33,14 +31,14 @@ async function getSessionOrSignOut() {
 export type AuthUser = {
   id: string;
   email: string;
-  /** Runs the platform: opens the pages for users, roles, settings and errors. */
+  /** Manages everything. Without it, a visitor who only opens apps. */
   superAdmin: boolean;
   emailVerified: boolean;
   /** Asked for a code after the password. */
   twoFactorEnabled: boolean;
   /** The session this request came with. */
   sessionId: string;
-  /** A super admin looks at the site as this person. */
+  /** An admin looks at the site as this person. */
   impersonated: boolean;
 };
 
@@ -66,7 +64,7 @@ export const getAuthUser = cache(async (): Promise<AuthUser | null> => {
   };
 });
 
-/** Whether a super admin looks at the site as the person who is signed in. */
+/** Whether an admin looks at the site as the person who is signed in. */
 export async function isImpersonated(): Promise<boolean> {
   return (await getAuthUser())?.impersonated === true;
 }
@@ -98,14 +96,7 @@ async function requirePermissions(
   mode: "all" | "any"
 ): Promise<AuthUser> {
   const user = await requireVerifiedAuth();
-  // A super admin can run the platform without being in a tenant.
-  if (!user.superAdmin && !(await findTenant(user.id))) {
-    const { redirect } = await import("next/navigation");
-    redirect(WELCOME_PATH);
-    throw new Error("Unreachable");
-  }
-  const own = await getPermissions(user);
-  if (!isAllowed(own, permissions, mode)) {
+  if (!isAllowed(getPermissions(user), permissions, mode)) {
     const { redirect } = await import("next/navigation");
     redirect("/forbidden");
     throw new Error("Unreachable");
@@ -114,7 +105,7 @@ async function requirePermissions(
 }
 
 /**
- * First line of every page in the menu: verified email, a tenant (not for super admins), and the permission that
+ * First line of every page in the menu: verified email, and the permission that
  * `src/config/nav.ts` gives to this address. A page below it, such as
  * `/dashboard/invoices/[id]`, passes the address of its menu page.
  */

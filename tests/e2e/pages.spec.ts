@@ -3,7 +3,7 @@
  * tidy (docs/ai/page-patterns.md) and whether everyone can use it (docs/ai/usability.md).
  * A page that is added to src/config/nav.ts is checked by itself.
  *
- * While working on some pages: `PAGES=/dashboard/tenant,/login npx playwright test pages`.
+ * While working on some pages: `PAGES=/dashboard/settings,/login npx playwright test pages`.
  * That also makes pictures of them in test-results/pages, on a phone and large, light and dark.
  */
 import AxeBuilder from "@axe-core/playwright";
@@ -11,16 +11,15 @@ import { expect, test, type Page } from "@playwright/test";
 import { BASE_PATH } from "@/config/base-path";
 import { dashboardNav } from "@/config/nav";
 import { submitSignup } from "./auth-helpers";
-import { deleteUser, inviteToNewTenant, makeSuperAdmin, markUserEmailVerified } from "./prepare-user";
+import { deleteUser, makeSuperAdmin, markUserEmailVerified, setSignup } from "./prepare-user";
 
 const EMAIL = `e2e-pages-${Date.now()}@example.com`;
 const PUBLIC = ["/login", "/signup", "/forgot-password", "/reset-password"];
 const MENU = dashboardNav
   .flatMap(({ items }) => items.map(({ href }): string => href))
-  // Closed while there is one tenant, which is how portslash starts.
-  .filter((href) => href.startsWith("/dashboard") && href !== "/dashboard/platform/tenants");
+  .filter((href) => href.startsWith("/dashboard"));
 /** Where the keyboard is followed from stop to stop: a list, a form, settings. */
-const KEYBOARD = ["/dashboard/platform/users", "/dashboard/tenant", "/dashboard/settings"];
+const KEYBOARD = ["/dashboard/platform/users", "/dashboard/platform/server", "/dashboard/settings"];
 
 const only = process.env.PAGES?.split(",");
 const chosen = (paths: string[]) => paths.filter((path) => !only || only.includes(path));
@@ -139,8 +138,9 @@ test("every page is tidy, and everyone can use it", async ({ page }) => {
   for (const path of chosen(PUBLIC)) await checkPage(page, path);
   if (chosen(MENU).length === 0) return;
 
-  await inviteToNewTenant(EMAIL, "E2E Pages");
+  await setSignup(true);
   await submitSignup(page, EMAIL, "password123");
+  await setSignup(false);
   await markUserEmailVerified(EMAIL);
   await page.goto("/portslash/dashboard");
   await expect(page).toHaveURL(/\/dashboard$/);

@@ -21,8 +21,7 @@ import {
   signupSchema,
   twoFactorCodeSchema,
 } from "@/lib/validation/user";
-import { isSignupAllowed } from "./services/tenancy.service";
-import { isForgotPasswordEnabled } from "./site-config";
+import { isForgotPasswordEnabled, isSignupEnabled } from "./site-config";
 import { env } from "@/config/env";
 import { MAX_NAME, SIGNUP_CLOSED } from "@/lib/validation/user";
 import { fieldError, parseForm, type ActionResult } from "@/lib/forms";
@@ -45,7 +44,7 @@ export async function signup(formData: FormData): Promise<ActionResult> {
   if (!parsed.success) return parsed;
 
   const { email, password } = parsed.data;
-  if (!(await isSignupAllowed(email))) return fieldError("email", SIGNUP_CLOSED);
+  if (!(await isSignupEnabled())) return fieldError("email", SIGNUP_CLOSED);
   const name = email.split("@")[0].slice(0, MAX_NAME) || "User";
 
   try {
@@ -77,7 +76,7 @@ export async function resendVerificationEmail(): Promise<ActionResult> {
   if (user.emailVerified) {
     return { error: "Email already verified" };
   }
-  if (!isEmailReady) return { error: "This site cannot send email yet. Ask an administrator." };
+  if (!(await isEmailReady())) return { error: "This site cannot send email yet. Ask an administrator." };
 
   try {
     await auth.api.sendVerificationEmail({

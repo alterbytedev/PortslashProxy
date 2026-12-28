@@ -11,7 +11,7 @@ const TOO_OFTEN = { error: "Too many attempts. Please try again in 15 minutes." 
 /** The person, or why their devices cannot be changed now. */
 async function askPerson(): Promise<{ user: AuthUser } | { error: string }> {
   const user = await requireVerifiedAuth();
-  // The device of a super admin must never get the news of someone else.
+  // The device of an admin must never get the news of someone else.
   if (await isImpersonated()) return { error: "Not possible while you look at the site as someone else." };
   if (!push.isPushOn()) return { error: "Push notifications are not set up on this site." };
   return { user };

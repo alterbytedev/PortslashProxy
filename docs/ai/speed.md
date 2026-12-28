@@ -80,20 +80,18 @@ Halving the time of a page doubles how many people the same database can serve.
 ## While you write
 
 - Call the guard first, then everything else in one `Promise.all`. The dashboard layout does it the same way.
-- `getActiveTenant`, `getPermissions` and `getSiteConfig` are read once per request, however often you call them.
+- `getAuthUser` and `getSiteConfig` are read once per request, however often you call them.
 - Every list has a `take` or a page size. Needs all of them? A line above says why, `// All: …`; a test looks for it.
 - No `await` inside a loop. ESLint stops it. A file where each step needs the one before is in `noWaitingInLoops` in `eslint.config.mjs`, with the reason.
-- A search for a part of a word reads every row. That is fine inside one tenant, not over all of them for everyone.
+- A search for a part of a word reads every row. That is fine for admins, not for everyone who signs in.
 - Classes that repeat in every row of a list belong once on the parent, as in `table.tsx`.
 
 ## Add something new
 
-`npm run generate:feature` writes these lines itself. By hand:
-
 | You added | Do |
 | --- | --- |
 | A page or a `GET` route | Nothing. With `[id]` in the address: a row for `EXAMPLES` in `tests/speed/pages.speed.ts` |
-| A function in a `*.service.ts` | A line in `CALLS` in `tests/speed/functions.speed.ts`: `read(...)` or `change(...)` with arguments. It runs several times, so make another name or row from `n`: `change((n) => ...)`. Tenant `t0` has every fifth row of `fill.sql` |
+| A function in a `*.service.ts` | A line in `CALLS` in `tests/speed/functions.speed.ts`: `read(...)` or `change(...)` with arguments. It runs several times, so make another name or row from `n`: `change((n) => ...)`. The rows are those of `fill.sql` |
 | A function in `src/lib`, or a component in `ui` that takes a list | A line in `FUNCTIONS` or `COMPONENTS` in `tests/unit/growth.test.tsx` |
 | A table | Thousands of rows in `tests/speed/fill.sql`, with different values in the columns you search |
 

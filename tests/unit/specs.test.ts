@@ -1,16 +1,15 @@
 import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { readField, readNames } from "../../scripts/feature/fields";
 
 /**
  * What a test can see of "spec first", see docs/ai/features.md. It runs with `npm run check`, so it holds
  * also when a person or an AI agent did not read the rules. Do not add to the two lists to get past it.
  */
 const TABLES_BEFORE_THE_RULE = new Set(
-  "User Session Account Verification RoleAccess SiteConfig RateLimit WebhookMessage ErrorIssue ErrorEvent Tenant TenantMember ActivityLog Notification BackgroundTask TenantInvite Project SurveyResponse TwoFactor Passkey Payment".split(" ")
+  "User Session Account Verification SiteConfig RateLimit ErrorIssue ErrorEvent Notification TwoFactor Passkey".split(" ")
 );
 const SPECS_BEFORE_THE_RULE = new Set(
-  "activity-log background-tasks notifications other-systems projects-feature single-sign-on single-tenant tenants text-editor".split(" ")
+  "notifications single-sign-on text-editor".split(" ")
 );
 
 const specs = globSync("docs/specs/*/SPEC.md")
@@ -26,22 +25,8 @@ function tablesWithoutSpec(tables: string[], texts: string[]) {
   return tables.filter((table) => !TABLES_BEFORE_THE_RULE.has(table) && !data.includes(`\`${table}\``));
 }
 
-/** The "Start" line: a `generate:feature` command that would work, or why it is made by hand. */
-function startProblem(start: string) {
-  if (/^by hand, because \S/i.test(start)) return "";
-  const command = /^`npm run generate:feature ([^`]+)`/.exec(start)?.[1];
-  if (!command) return 'Start: write `npm run generate:feature ...` between backticks, or "by hand, because ..."';
-  const words = (command.match(/"[^"]*"|\S+/g) ?? []).map((word) => word.replaceAll('"', ""));
-  const option = (name: string) => words.find((word) => word.startsWith(`${name}=`))?.split("=")[1];
-  const [slug, ...fields] = words.filter((word) => !/^\w+=/.test(word));
-  try {
-    readNames(slug ?? "", option("plural"), option("icon"));
-    if (fields.map(readField)[0]?.type !== "text") return "Start: the first field is text";
-  } catch (error) {
-    return `Start: ${error instanceof Error ? error.message : error}`;
-  }
-  return "";
-}
+/** The "Start" line: which screen or part that is here already it grows from. */
+const startProblem = (start: string) => (start.length > 10 && !start.startsWith("<!--") ? "" : 'Start: name the page or part to copy from, or "new, because ..."');
 
 function problems(text: string) {
   return [
@@ -69,16 +54,14 @@ describe("specs", () => {
 
   const filled = [
     "- **Data:** new model `Invoice`",
-    '- **Start:** `npm run generate:feature invoice number:text amount:money "status:open|paid" icon=Receipt`',
+    "- **Start:** from the list at `src/app/dashboard/platform/users`",
     "| AC-1 | An operator adds an invoice |",
   ].join("\n");
 
   it("sees what is missing", () => {
     expect(problems(filled)).toEqual([]);
-    expect(problems(filled.replace(/`npm run.*`/, "by hand, because it is a form in steps"))).toEqual([]);
     expect(problems(readFileSync("docs/specs/_template/SPEC.md", "utf8"))).toHaveLength(2);
-    expect(problems(filled.replace("amount:money", "amount:euro"))).toEqual([expect.stringContaining("not a type")]);
-    expect(problems(filled.replace("number:text ", ""))).toEqual(["Start: the first field is text"]);
+    expect(problems(filled.replace(/from the.*/, ""))).toEqual([expect.stringContaining("Start:")]);
     expect(tablesWithoutSpec(["User", "Invoice"], [filled])).toEqual([]);
     expect(tablesWithoutSpec(["InvoiceLine"], [filled])).toEqual(["InvoiceLine"]);
   });

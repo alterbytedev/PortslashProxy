@@ -22,8 +22,7 @@ const find = (inFiles: typeof files, pattern: RegExp) =>
 describe("one way to say it", () => {
   /** A word that was replaced, or means the same as another, and the one to use. */
   const words: [RegExp, string][] = [
-    [/workspace/i, "tenant"],
-    [/(?<!autoComplete=")organi[sz]ation/i, "tenant"],
+    [/super admins?/i, "admin"],
   ];
 
   /** Specs stay as a record of what was decided then. */
@@ -39,17 +38,10 @@ describe("one way to say it", () => {
 
 describe("one place for each rule", () => {
   it("roles are only compared in src/lib/rbac", () => {
-    const outside = files.filter(({ path }) => !path.startsWith("src/lib/rbac/"));
+    const outside = files.filter(({ path }) => !path.startsWith("src/lib/rbac.ts"));
     expect(
-      find(outside, /\b(role|rank)\)?\s*[!=]==?\s*["'](admin|operator|viewer)["']/i),
-      "Ask for a permission, or use a function of @/lib/rbac such as isTenantAdmin"
-    ).toEqual([]);
-  });
-
-  it("what roles can do is only read by role.service.ts", () => {
-    expect(
-      find(files.filter(({ path }) => !path.endsWith("/role.service.ts")), /\.roleAccess\b/),
-      "Use getPermissions(user) from src/lib/server/permissions.ts"
+      find(outside, /\b(role|rank)\)?\s*[!=]==?\s*["'](admin|visitor)["']/i),
+      "Ask for a permission, or use a function of @/lib/rbac"
     ).toEqual([]);
   });
 
@@ -124,7 +116,7 @@ describe("no clutter", () => {
       ...globSync(["tests/**/*.{ts,tsx}", "scripts/**/*.{ts,mjs}", "prisma/seed.ts"]).map((path) => ({ path, source: readFileSync(path, "utf8") })),
     ];
     /** Offered for the next feature, and described in docs. */
-    const offered = ["putObject", "deleteObject", "defineTask", "defineEvent", "callSystem", "currentLocale", "listPayments", "useLiveUpdates"];
+    const offered = ["putObject", "deleteObject", "currentLocale", "useLiveUpdates"];
     const unused = under("src/lib/", "src/hooks/").flatMap(({ path, source }) =>
       [...source.matchAll(/^export (?:async )?(?:function|const|class|type|interface) (\w+)/gm)]
         .map((match) => match[1])

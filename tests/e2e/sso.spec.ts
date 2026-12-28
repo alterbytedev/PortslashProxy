@@ -1,21 +1,25 @@
 /** From the other website to this one without signing in again, and out again. See other-website.mts. */
 import { expect, test } from "@playwright/test";
-import { deleteUser, inviteToNewTenant, makeSuperAdmin } from "./prepare-user";
+import { deleteUser, makeSuperAdmin, setSignup } from "./prepare-user";
 
 const OTHER = "http://localhost:3999";
 const EMAIL = `e2e-sso-${Date.now()}@example.com`;
-test.afterAll(() => deleteUser(EMAIL));
+test.beforeAll(() => setSignup(false));
+test.afterAll(async () => {
+  await setSignup(false);
+  await deleteUser(EMAIL);
+});
 
 test("people come from the other website without signing in again", async ({ page, playwright }) => {
   test.setTimeout(3 * 60_000);
   const signInThere = (email: string, more = "") => page.goto(`${OTHER}/sign-in?email=${encodeURIComponent(email)}${more}`);
   const openApp = () => page.getByRole("link", { name: "Open the app" }).click();
 
-  await test.step("not without an invitation, nor with an address nobody confirmed", async () => {
+  await test.step("not while sign-up is closed, nor with an address nobody confirmed", async () => {
     await signInThere(EMAIL);
     await openApp();
     await expect(page.getByText("Ask an admin to invite you")).toBeVisible({ timeout: 60_000 });
-    await inviteToNewTenant(EMAIL, "E2E Other");
+    await setSignup(true);
     await signInThere(EMAIL, "&unverified");
     await openApp();
     await expect(page.getByText("not confirmed on the other website")).toBeVisible();
@@ -65,11 +69,11 @@ test("people come from the other website without signing in again", async ({ pag
     await stranger.dispose();
   });
 
-  await test.step("never as a super admin", async () => {
+  await test.step("never as an admin", async () => {
     await page.goto(`${OTHER}/sign-out`);
     await makeSuperAdmin(EMAIL);
     await signInThere(EMAIL);
     await openApp();
-    await expect(page.getByText("Super admins sign in with their password")).toBeVisible();
+    await expect(page.getByText("Admins sign in with their password")).toBeVisible();
   });
 });

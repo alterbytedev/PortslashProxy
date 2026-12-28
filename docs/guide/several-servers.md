@@ -40,7 +40,7 @@ This file is only for trying: everyone knows its passwords, and the app refuses 
 | Timed jobs run once | `CRON_ENABLED=false` on all copies but one |
 | The real address of visitors | The load balancer **replaces** `X-Forwarded-For`. One that only adds to it, such as an AWS Application Load Balancer, lets visitors invent an address and get around the limits on sign-in: put Nginx between |
 | No visitors for a copy that cannot work | Let the load balancer ask `/api/health/ready`, which answers 503 while the database is out of reach. Restart a copy only when `/api/health` fails: a restart does not repair the database |
-| Work can be finished | Give a container that stops 60 seconds. A background task that is cut off waits for **Try again** |
+| Work can be finished | Give a container that stops 60 seconds. |
 
 On Vercel all this is done for you, except the database connections: use the pooled address of your database.
 

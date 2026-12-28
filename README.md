@@ -9,7 +9,7 @@
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)
 ![Python, no packages](https://img.shields.io/badge/core-Python_stdlib-3776AB?logo=python&logoColor=white)
 
-[What it does](#what-it-does) · [Status](#status) · [How it works](#how-it-works) · [Development](#development) · [Documentation](#documentation)
+[Install](#install) · [What it does](#what-it-does) · [Status](#status) · [How it works](#how-it-works) · [Development](#development) · [Documentation](#documentation)
 
 </div>
 
@@ -22,6 +22,21 @@ localhost:4001       ->  https://example.com/shop/
 192.168.1.20:8080    ->  https://example.com/camera/   (sign-in required)
 the dashboard        ->  https://example.com/portslash
 ```
+
+## Install
+
+On Debian 12+ or Ubuntu 22.04+:
+
+```bash
+git clone https://github.com/alterbytedev/portslash-nginx-proxy.git
+cd portslash-nginx-proxy
+sudo ./setup.sh
+```
+
+It asks nothing, installs what is missing (Nginx, PostgreSQL, Node.js, certbot) and prints a link. Open it, make your account and
+choose how people reach the server: **a domain, its IP address or a tunnel**. Then add your first route.
+
+Updating, backups, removing it: [On your server](./docs/guide/deployment.md).
 
 ## What it does
 
@@ -38,7 +53,8 @@ the dashboard        ->  https://example.com/portslash
 
 - **Per route:** keep the prefix, the largest upload, a timeout, and an end time ("open for 2 hours").
 - **Safe changes:** a setting that Nginx refuses is undone at once, and the other routes keep working.
-- **Activity:** the security log says who changed which route, and when.
+- **Activity:** who changed which route, setting or account, and when.
+- **Settings:** the address, defaults for routes, accounts, email, and a backup of all routes.
 
 ### Reaching it from the internet
 
@@ -52,16 +68,12 @@ portslash only manages Nginx, so any way to reach Nginx works. No public IP or d
 
 ## Status
 
-**Not ready to install on a server of your own yet:** the installer is still to be made.
-
 | Part | State |
 | --- | --- |
 | Core: routes, Nginx settings, access, the `portslash` command | Done |
-| Dashboard: routes, sign-in for apps, password before changes | Done |
-| Menu without the pages left from the template | To do |
-| Settings: address, defaults, accounts, backup | To do |
-| `setup.sh` and the wizard at `/portslash/setup` | To do |
-| Own domain or public IP with a certificate | To do |
+| Dashboard: routes, activity, accounts, settings, sign-in for apps | Done |
+| `setup.sh` and the wizard at `/portslash/setup` | Done, new |
+| A subdomain for each app, access per person | Later, when someone needs it |
 
 The plan and the reasons are in [the spec](./docs/specs/portslash/SPEC.md).
 
@@ -77,7 +89,7 @@ Dashboard --unix socket--> portslash-ctl --> routes.json --> Nginx settings --> 
 
 - `/etc/portslash/routes.json` holds the routes, and the Nginx settings are made from it. PostgreSQL holds accounts, sessions and the log.
 - The dashboard has no root rights. It sends requests to `portslash-ctl`, a small program that checks everything again.
-- The terminal follows the same rules, also when the dashboard is down: `portslash add shop 4001`, `list`, `edit`, `rename`, `remove`.
+- The terminal follows the same rules, also when the dashboard is down: `portslash add shop 4001`, `list`, `edit`, `rename`, `remove`, `status`, `reset-admin`.
 
 More: [the proxy](./docs/ai/proxy.md).
 
@@ -134,6 +146,7 @@ With a real Nginx: `npm run test:proxy` starts one of its own, without root.
 ### Project structure
 
 ```text
+setup.sh         Installs, updates and removes portslash on a server
 services/proxy   The core: rules for routes, Nginx settings, the portslash command, portslash-ctl
 src/app          Pages and API routes of the dashboard
 src/components   Its parts, shared and per feature
@@ -152,7 +165,7 @@ Agents start at [AGENTS.md](./AGENTS.md). Three prompts build a feature, each in
 2. `Next task of <feature>.` Until all tasks are done.
 3. `Review this branch.` Then say which mistakes to repair.
 
-The skills behind them are `build-feature`, `next-task`, `review-change`, `fix-bug`, `connect-system` and
+The skills behind them are `build-feature`, `next-task`, `review-change`, `fix-bug` and
 `security-audit`. How they work: [Working with AI agents](./docs/guide/ai-agents.md).
 
 ### Security audit
@@ -180,10 +193,10 @@ The AI runs these by itself. Run them yourself before a push. GitHub runs the fi
 
 | When | Command | Checks | Takes about |
 | --- | --- | --- | --- |
-| Every change | `npm run check` | Sign-in, permissions, data of tenants, forms, layout, code style, types, documents, safe packages | 1.5 minutes |
+| Every change | `npm run check` | Sign-in, permissions, forms, layout, code style, types, documents, safe packages | 1.5 minutes |
 | A screen changed | `PAGES=/the/page npx playwright test pages` | That page is easy to use and fits a phone. Saves pictures in `test-results/pages` | 40 seconds |
 | Routes, Nginx or access to a backend changed | `npm run test:proxy` | Every kind of access and change, with a real Nginx. Part of `npm run check` | 15 seconds |
-| Sign-in, access or tenants changed | `npx playwright test auth` | Signing up, in and out in a real browser | 1 minute |
+| Sign-in or access changed | `npx playwright test auth` | Signing up, in and out in a real browser | 1 minute |
 
 ### On demand
 
@@ -191,10 +204,10 @@ The AI tells you which of these suit the change. Say "run it", or run it yoursel
 
 | Command | Checks | Ask for it | Takes about |
 | --- | --- | --- | --- |
-| `npm run check:full` | **Everything on this page**, and the production build | Before a new version for your customers | 11 minutes |
+| `npm run check:full` | **Everything on this page**, and the production build | Before a new version goes online | 11 minutes |
 | `npm run speed` | Every page and function with 20,000 people in the database | After a new page, list, table or query | 2 minutes |
 | `npx playwright test pages` | Every page, large and on a phone | After a change to a shared component, colours or the layout | 4.5 minutes |
-| `npm run e2e:smoke` | Sign-up, sign-in, access and one invitation, in a real browser | After a change to one of these. GitHub runs it anyway | 1.5 minutes |
+| `npm run e2e:smoke` | Sign-up, sign-in and access, in a real browser | After a change to one of these. GitHub runs it anyway | 1.5 minutes |
 | `npm run test:e2e` | All browser tests | After an update of Next.js or another large package | 8 minutes |
 | `npx playwright test sso` | Single sign-on with another website | After a change to it | 35 seconds |
 | `npm run test:coverage` | Which server code has no test | When you wonder what to test next | 1.5 minutes |
@@ -208,11 +221,10 @@ computer. How to set them up, and what each test covers: [Testing](./docs/guide/
 | --- | --- |
 | What portslash must do, and the plan | [The spec](./docs/specs/portslash/SPEC.md) |
 | How the proxy works | [docs/ai/proxy.md](./docs/ai/proxy.md) |
+| Installing, updating, backups | [On your server](./docs/guide/deployment.md) |
 | Settings, commands, problems | [Getting started](./docs/guide/getting-started.md) |
 | All guides | [docs/README.md](./docs/README.md) |
 | Contributors | [CONTRIBUTING.md](./CONTRIBUTING.md) |
-
-Several guides still describe the template, such as tenants and payments. They go when those parts go.
 
 ## License
 

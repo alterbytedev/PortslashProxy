@@ -20,13 +20,11 @@ import { siteConfig } from "@/config/site";
 import { MAX_NAME, SIGNUP_CLOSED } from "@/lib/validation/user";
 
 import { sendInBackground, sendPasswordResetEmail, sendVerificationEmailLink } from "./email";
-import { reportError } from "./report-error";
 import { logSecurity } from "./services/security-log.service";
 import { recordError } from "./services/error.service";
 import { notify, PASSWORD_CHANGED } from "./services/notification.service";
 import { getRefusal, getSsoSession, SSO_PROVIDER } from "./services/sso.service";
-import { isSignupAllowed, joinOnlyTenant } from "./services/tenancy.service";
-import { isForgotPasswordEnabled, isPasskeyAllowed, isTwoFactorAllowed } from "./site-config";
+import { isForgotPasswordEnabled, isPasskeyAllowed, isSignupEnabled, isTwoFactorAllowed } from "./site-config";
 import { getSsoProvider } from "./sso-provider";
 
 /** When APP_URL uses `localhost` but the user opens `127.0.0.1` (or the reverse), POST /sign-out fails CSRF origin checks unless both are trusted. */
@@ -113,11 +111,11 @@ export const auth = betterAuth({
       if (String(name ?? "").length > MAX_NAME || String(image ?? "").length > 2000) {
         throw new APIError("BAD_REQUEST", { message: `Use at most ${MAX_NAME} characters for the name.` });
       }
-      if (ctx.path === "/sign-up/email" && !(await isSignupAllowed(ctx.body?.email))) {
+      if (ctx.path === "/sign-up/email" && !(await isSignupEnabled())) {
         throw new APIError("FORBIDDEN", { message: SIGNUP_CLOSED });
       }
       // Only new ones are refused: people who added a second step keep needing it, so an admin cannot lock them out.
-      // A super admin needs one, whatever the setting says.
+      // An admin needs one, whatever the setting says.
       if (ctx.path === "/two-factor/enable" && !(await isTwoFactorAllowed()) && !(await getSessionFromCtx(ctx))?.user.superAdmin) {
         throw new APIError("FORBIDDEN", { message: TURNED_OFF });
       }
@@ -127,12 +125,6 @@ export const auth = betterAuth({
     }),
   },
   databaseHooks: {
-    user: {
-      create: {
-        // Without this the account still works: the person waits on /welcome for an invitation.
-        after: (user) => joinOnlyTenant(user).catch((error: unknown) => reportError(error, "join-tenant")),
-      },
-    },
     session: {
       create: {
         before: async (session, ctx) =>

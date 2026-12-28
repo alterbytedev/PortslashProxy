@@ -8,6 +8,7 @@ import { PasskeyButton } from "@/components/auth/passkey-button";
 import { Callout } from "@/components/ui";
 import { SSO_ERRORS } from "@/config/auth-paths";
 import { sso } from "@/config/sso";
+import { isEmailReady } from "@/lib/server/email";
 import { isForgotPasswordEnabled, isPasskeyAllowed, isSignupEnabled } from "@/lib/server/site-config";
 
 export const metadata: Metadata = {
@@ -23,7 +24,7 @@ export default async function LoginPage({
   searchParams: Promise<{ verify?: string; reset?: string; callbackUrl?: string; error?: string }>;
 }) {
   const signupEnabled = await isSignupEnabled();
-  const forgotPasswordEnabled = await isForgotPasswordEnabled();
+  const forgotPasswordEnabled = (await isForgotPasswordEnabled()) && (await isEmailReady());
   const passkeyEnabled = await isPasskeyAllowed();
   const params = await searchParams;
 
@@ -39,9 +40,7 @@ export default async function LoginPage({
               <AuthLink href="/signup">Sign up</AuthLink>
             </>
           ) : (
-            <>
-              Invited by a colleague? <AuthLink href="/signup">Create your account</AuthLink>
-            </>
+            "No account yet? Ask an admin of this server."
           )}
         </p>
       }

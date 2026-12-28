@@ -1,24 +1,36 @@
 import "server-only";
 
+import { cache } from "react";
 import { after } from "next/server";
 import nodemailer from "nodemailer";
-import { WELCOME_PATH } from "@/config/auth-paths";
 import { siteConfig } from "@/config/site";
 import { env } from "@/config/env";
+import { prisma } from "./prisma";
 import { reportError } from "./report-error";
 
-const SMTP_HOST = env.SMTP_HOST;
-const SMTP_PORT = env.SMTP_PORT;
-const SMTP_USER = env.SMTP_USER;
-const SMTP_PASS = env.SMTP_PASS;
-const SMTP_FROM = env.SMTP_FROM;
-const isProd = env.isProduction;
+interface Smtp {
+  host: string;
+  port: number;
+  user: string;
+  pass: string;
+  from: string;
+}
+
+export const EMAIL_ID = "email";
+
+/** What an admin filled in under Settings, else the `SMTP_*` settings of the server. Null: this site sends no email. */
+async function readSmtp(): Promise<Smtp | null> {
+  const saved = await prisma.emailConfig.findUnique({ where: { id: EMAIL_ID } });
+  if (saved) return saved;
+  const { SMTP_HOST: host, SMTP_PORT: port, SMTP_USER: user, SMTP_PASS: pass, SMTP_FROM: from } = env;
+  return host && user && pass && from ? { host, port, user, pass, from } : null;
+}
 
 /** While developing without SMTP, emails are printed in the terminal instead. */
-const printsEmail = !isProd && !SMTP_HOST;
+const printsEmail = !env.isProduction;
 
-/** False on a deployed site without `SMTP_*`: do not tell people that an email is on its way. */
-export const isEmailReady = printsEmail || Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS && SMTP_FROM);
+/** False on a server without email: do not tell people that an email is on its way. */
+export const isEmailReady = cache(async (): Promise<boolean> => printsEmail || (await readSmtp()) !== null);
 
 /**
  * Keeps the server awake until an email is sent, without making the visitor
@@ -47,31 +59,25 @@ export async function sendEmail({
   text: string;
   html?: string;
 }): Promise<boolean> {
-  if (printsEmail) {
+  const smtp = await readSmtp();
+  if (!smtp && printsEmail) {
     // The link on a line of its own, so that a terminal lets you click it.
     const body = text.replace(/\s*(https?:\/\/\S+)/g, "\n\n  $1\n");
     console.log(`\n--- Email, not sent: SMTP is not set up ---\nTo: ${to}\nSubject: ${subject}\n\n${body}\n---\n`);
     return true;
   }
 
-  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS || !SMTP_FROM) {
-    await reportError(new Error("Email not sent: SMTP_HOST, SMTP_USER, SMTP_PASS or SMTP_FROM is missing"), "email");
+  if (!smtp) {
+    await reportError(new Error("Email not sent: no mail server is set up"), "email");
     return false;
   }
 
-  const transporter = nodemailer.createTransport({
-    host: SMTP_HOST,
-    port: SMTP_PORT,
-    secure: SMTP_PORT === 465,
-    auth: {
-      user: SMTP_USER,
-      pass: SMTP_PASS,
-    },
-  });
+  const { host, port, user, pass, from } = smtp;
+  const transporter = nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass } });
 
   try {
     await transporter.sendMail({
-      from: SMTP_FROM,
+      from,
       to,
       subject,
       text,
@@ -86,26 +92,6 @@ export async function sendEmail({
 
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
-
-/** Has no secret link: the invitation waits in the account with this email address. */
-export async function sendTenantInviteEmail(email: string, tenant: string, invitedBy: string) {
-  const link = `${env.APP_URL}${WELCOME_PATH}`;
-  await sendEmail({
-    to: email,
-    subject: `Invitation to ${tenant}`,
-    text: `${invitedBy} invites you to ${tenant}. Sign in or sign up with ${email} to accept within 7 days: ${link}`,
-    html: `
-      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 8px;">
-        <h2 style="color: #111827; margin-top: 0;">Invitation to ${escapeHtml(tenant)}</h2>
-        <p style="color: #4b5563; line-height: 1.5;">${escapeHtml(invitedBy)} invites you to work together. Sign in or sign up with this email address to accept.</p>
-        <div style="margin: 32px 0;">
-          <a href="${link}" style="background-color: #111827; color: #ffffff; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 500; display: inline-block;">View invitation</a>
-        </div>
-        <p style="color: #9ca3af; font-size: 12px;">The invitation ends after 7 days. If you do not know the sender, you can ignore this email.</p>
-      </div>
-    `,
-  });
-}
 
 /** For someone whose account was made by an admin. */
 export async function sendWelcomeEmail(email: string, passwordLink: string): Promise<boolean> {

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cronJobs } from "@/config/cron";
 import { env } from "@/config/env";
-import { isSameSecret } from "@/lib/server/signature";
+import { isSameSecret } from "@/lib/server/same-secret";
 
 /**
  * For the scheduler of a host that keeps no server running, such as Vercel (see vercel.json). `CRON_SECRET` is what

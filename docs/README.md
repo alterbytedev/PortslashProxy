@@ -5,18 +5,12 @@
 | Guide | Read it to |
 | --- | --- |
 | [Getting started](./guide/getting-started.md) | Look up a setting or a command, solve problems |
-| [Start your app](./guide/start-your-app.md) | Turn this template into your own app, and keep getting its updates |
-| [Deployment](./guide/deployment.md) | Put the app online on your own server or on Vercel, update it, go back, restore a backup |
-| [Several servers](./guide/several-servers.md) | Run several copies of the app behind a load balancer |
+| [On your server](./guide/deployment.md) | Install portslash, choose its address, update it, restore a backup, remove it |
+| [Several servers](./guide/several-servers.md) | Run several copies of the dashboard behind a load balancer. portslash itself needs one |
 | [Developer guide](./guide/developer-guide.md) | Add pages, data and forms, with code you can copy |
-| [Roles and permissions](./guide/roles-and-permissions.md) | Decide what each role can see and do, and who runs the platform |
-| [Tenants](./guide/tenants.md) | Understand whose data is whose, invite people, and who does what |
 | [Second step and passkeys](./guide/sign-in-security.md) | Ask more at sign-in, and look at the site as someone else |
 | [Single sign-on](./guide/single-sign-on.md) | Let people of another website of yours in without a password, and out again |
 | [Single sign-on: examples](./guide/single-sign-on-examples.md) | Copy the code for Keycloak, Laravel, WordPress, Next.js or Firebase, or a prompt for all others |
-| [Background tasks](./guide/background-tasks.md) | Let long work go on in the background, step by step, with code you can copy |
-| [Payments](./guide/payments.md) | Take money with Stripe or Xendit: keys, webhook addresses and plans |
-| [Other systems](./guide/other-systems.md) | Work with your own Python service or with tools of others: which way to use, security, going online |
 | [Errors](./guide/errors.md) | Find out what went wrong for a user, and let an AI fix it |
 | [Testing](./guide/testing.md) | Run the tests and see what they cover |
 | [Working with AI agents](./guide/ai-agents.md) | Get good results from Cursor, Codex or Claude |

@@ -15,17 +15,7 @@ const SLOWER = 4;
 /** What people do most, on the pages with the most to redraw. */
 const ACTIONS: { name: string; path: string; prepare?: (page: Page) => Promise<void>; act: (page: Page) => Promise<void> }[] = [
   {
-    name: "Search in 300 members",
-    path: "/dashboard/tenant",
-    act: (page) => page.getByRole("searchbox", { name: "Search members" }).pressSequentially("person 12", { delay: 40 }),
-  },
-  {
-    name: "Sort 300 members",
-    path: "/dashboard/tenant",
-    act: (page) => page.getByRole("button", { name: "Name", exact: true }).click(),
-  },
-  {
-    name: "Search in all users",
+    name: "Search in all accounts",
     path: "/dashboard/platform/users",
     act: (page) => page.getByRole("searchbox").first().pressSequentially("person 12", { delay: 40 }),
   },
@@ -39,10 +29,10 @@ const ACTIONS: { name: string; path: string; prepare?: (page: Page) => Promise<v
     act: (page) => page.keyboard.type("sett", { delay: 40 }),
   },
   {
-    name: "Open and close the panel to add a member",
-    path: "/dashboard/tenant",
+    name: "Open and close the panel to add an account",
+    path: "/dashboard/platform/users",
     act: async (page) => {
-      await page.getByRole("button", { name: "Add member" }).click();
+      await page.getByRole("button", { name: "Add account" }).click();
       await page.getByRole("dialog").waitFor();
       await page.keyboard.press("Escape");
     },

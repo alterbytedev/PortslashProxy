@@ -30,7 +30,7 @@ export async function withActionPermission<T>(
 }
 
 /** Runs a change in an action. When a rule forbids it, its message is the answer; other errors go on to the log. */
-export async function showRules(change: () => Promise<ActionResult>): Promise<ActionResult> {
+export async function showRules<T = unknown>(change: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
   try {
     return (await change()) ?? { success: true };
   } catch (error) {

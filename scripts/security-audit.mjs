@@ -107,24 +107,13 @@ async function checkAudit() {
   }
 }
 
-/** Pinned packages of the Python service. */
-function readPython() {
-  const path = "services/automation/requirements.txt";
-  if (!existsSync(path)) return [];
-  const lines = [path, "services/automation/requirements-dev.txt"].filter(existsSync).flatMap((file) => readFileSync(file, "utf8").split("\n"));
-  return lines.flatMap((line) => {
-    const match = /^([\w.-]+)(\[[^\]]*\])?==([\w.]+)/.exec(line.trim());
-    return match ? [{ name: match[1], version: match[3], ecosystem: "PyPI" }] : [];
-  });
-}
-
-/** A second database next to npm audit, which also knows Python. */
+/** A second database next to npm audit. */
 async function checkOsv() {
   const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
   const npm = Object.entries(lock.packages ?? {}).flatMap(([path, { version }]) =>
     path && version ? [{ name: path.split("node_modules/").pop(), version, ecosystem: "npm" }] : []
   );
-  const all = [...npm, ...readPython()];
+  const all = npm;
   const known = new Set(findings.map(({ source }) => source.split("/").pop()));
   for (let start = 0; start < all.length; start += 500) {
     const part = all.slice(start, start + 500);

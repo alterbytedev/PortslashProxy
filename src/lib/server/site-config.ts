@@ -4,7 +4,6 @@ import { cache } from "react";
 import { prisma } from "./prisma";
 import { isDuplicate } from "./prisma-errors";
 import type { Tx } from "./rules";
-import { getTenantWords, type TenantWords } from "@/lib/tenant-words";
 import type { SiteConfig } from "@/lib/types";
 
 /** Always the same id, so two first visits cannot make two rows. */
@@ -28,23 +27,15 @@ async function readSiteConfig(): Promise<SiteConfig> {
 export const getSiteConfig = cache(readSiteConfig);
 
 export async function saveSiteConfig(
-  data: Pick<SiteConfig, "signupEnabled" | "forgotPasswordEnabled" | "newUserRole" | "twoFactorEnabled" | "passkeyEnabled" | "paymentProvider">
+  { signupEnabled, forgotPasswordEnabled, twoFactorEnabled, passkeyEnabled }: Pick<SiteConfig, "signupEnabled" | "forgotPasswordEnabled" | "twoFactorEnabled" | "passkeyEnabled">
 ): Promise<void> {
   const { id } = await readSiteConfig();
-  await prisma.siteConfig.update({ where: { id }, data });
+  await prisma.siteConfig.update({ where: { id }, data: { signupEnabled, forgotPasswordEnabled, twoFactorEnabled, passkeyEnabled } });
 }
 
 export async function isSignupEnabled(): Promise<boolean> {
   const config = await getSiteConfig();
   return config.signupEnabled;
-}
-
-export async function isMultiTenant(): Promise<boolean> {
-  return (await getSiteConfig()).multiTenant;
-}
-
-export async function readTenantWords(): Promise<TenantWords> {
-  return getTenantWords(await isMultiTenant());
 }
 
 export async function isForgotPasswordEnabled(): Promise<boolean> {

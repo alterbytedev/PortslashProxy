@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+const findUnique = vi.hoisted(() => vi.fn(async (): Promise<object | null> => null));
+vi.mock("@/lib/server/prisma", () => ({ prisma: { emailConfig: { findUnique } } }));
 vi.mock("@/lib/server/report-error", () => ({ reportError: vi.fn() }));
 
 const complete = { SMTP_HOST: "smtp.example.com", SMTP_USER: "u", SMTP_PASS: "p", SMTP_FROM: "noreply@acme.com" };
@@ -9,7 +11,7 @@ async function isReady(settings: Record<string, string>) {
   vi.resetModules();
   vi.stubEnv("NODE_ENV", "production");
   for (const name of Object.keys(complete)) vi.stubEnv(name, settings[name] ?? "");
-  return (await import("@/lib/server/email")).isEmailReady;
+  return (await import("@/lib/server/email")).isEmailReady();
 }
 
 afterEach(() => vi.unstubAllEnvs());
@@ -19,4 +21,9 @@ it("a deployed site is only ready for email with every setting, also the sender"
   for (const name of Object.keys(complete)) {
     expect(await isReady({ ...complete, [name]: "" }), name).toBe(false);
   }
+});
+
+it("what an admin filled in is enough", async () => {
+  findUnique.mockResolvedValueOnce({ host: "smtp.example.com" });
+  expect(await isReady({})).toBe(true);
 });

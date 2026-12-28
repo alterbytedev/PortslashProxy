@@ -1,7 +1,7 @@
 import { Pool } from "pg";
 
 /** Runs a query on the database of the app under test. Requires DATABASE_URL. */
-async function query(sql: string, values: string[]): Promise<void> {
+async function query(sql: string, values: (string | boolean)[]): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error("DATABASE_URL is required for this e2e helper");
@@ -19,30 +19,16 @@ export async function markUserEmailVerified(email: string): Promise<void> {
   await query('UPDATE "User" SET email_verified = true WHERE email = $1', [email.toLowerCase()]);
 }
 
-/** Makes a tenant that waits for this person as its admin, as a super admin does. */
-export async function inviteToNewTenant(email: string, name: string): Promise<void> {
-  await query(
-    `WITH tenant AS (
-       INSERT INTO "Tenant" (id, name, "updatedAt") VALUES ('e2e-' || md5($1), $2, now()) RETURNING id
-     )
-     INSERT INTO "TenantInvite" (id, "tenantId", email, role, "expiresAt")
-     SELECT 'e2e-' || md5($1), tenant.id, $1, 'admin', now() + interval '1 day' FROM tenant`,
-    [email.toLowerCase(), name]
-  );
+/** Closed is the default. A test that opens it closes it again. */
+export async function setSignup(open: boolean): Promise<void> {
+  await query(`INSERT INTO "SiteConfig" (id, signup_enabled, "updatedAt") VALUES ('site', $1, now()) ON CONFLICT (id) DO UPDATE SET signup_enabled = $1`, [open]);
 }
 
-/** The default. A developer may have opened it on their own computer. */
-export async function closeSignup(): Promise<void> {
-  await query('UPDATE "SiteConfig" SET signup_enabled = false', []);
-}
-
-/** So a test can open the pages under Platform too. Delete the account afterwards. */
+/** So a test can open the pages of an admin too. Delete the account afterwards. */
 export async function makeSuperAdmin(email: string): Promise<void> {
   await query('UPDATE "User" SET "superAdmin" = true WHERE email = $1', [email.toLowerCase()]);
 }
 
-/** With the tenant that `inviteToNewTenant` made. */
 export async function deleteUser(email: string): Promise<void> {
-  await query(`DELETE FROM "Tenant" WHERE id = 'e2e-' || md5($1)`, [email.toLowerCase()]);
   await query('DELETE FROM "User" WHERE email = $1', [email.toLowerCase()]);
 }

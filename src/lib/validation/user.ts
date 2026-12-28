@@ -28,9 +28,14 @@ export const loginSchema = z.object({
 export const signupSchema = z.object({ email: emailSchema, password: newPasswordSchema });
 
 /** The same answer from the form and from /api/auth. */
-export const SIGNUP_CLOSED = "Sign-up is closed. You can only use an email address that was invited.";
+export const SIGNUP_CLOSED = "Sign-up is closed. Ask an admin for an account.";
 
-export const addUserSchema = z.object({ email: emailSchema });
+export const ROLES = ["visitor", "admin"] as const;
+
+export const addUserSchema = z.object({ email: emailSchema, role: z.enum(ROLES, "Choose a role") });
+
+/** The first admin, in the wizard. */
+export const firstAdminSchema = z.object({ email: emailSchema, ...passwordPair }).refine(samePasswords, notTheSame);
 
 export const changePasswordSchema = z
   .object({ currentPassword: z.string().min(1, "Enter your current password"), ...passwordPair })

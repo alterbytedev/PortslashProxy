@@ -1,6 +1,6 @@
 # AGENTS.md
 
-The starting point for every AI agent (Codex, Cursor, Claude and others) in **alterbyte-saas-kit**, a Next.js template for business apps. People start at [README.md](./README.md) and [docs/README.md](./docs/README.md).
+The starting point for every AI agent (Codex, Cursor, Claude and others) in **portslash**, a dashboard for an Nginx reverse proxy: Next.js, and a small program in Python that writes the Nginx settings. People start at [README.md](./README.md) and [docs/README.md](./docs/README.md).
 
 ## Always
 
@@ -8,7 +8,7 @@ The starting point for every AI agent (Codex, Cursor, Claude and others) in **al
 2. **Reuse** what is here: services, Zod schemas, `api-helpers`, `src/components/ui`, hooks.
 3. **Server first.** `"use client"` only for state, events or browser APIs. Never import `@/lib/server/*` into client code.
 4. **Guard on the server.** Every page, API route and server action checks access itself. Hiding a link is not access control.
-5. **Validate** outside input with Zod. Every form uses `Form` with a schema, and its action `parseForm`. Query rows with the tenant in the `where` (`getActiveTenant`), never by `id` alone.
+5. **Validate** outside input with Zod. Every form uses `Form` with a schema, and its action `parseForm`. Query rows of a person with their `userId` in the `where`, never by `id` alone.
 6. **Let unexpected errors throw**: they are logged by themselves. A `catch` that swallows one calls `reportError`.
 7. **No `any`**, no disabled lint rules, no `@ts-ignore` to get past an error.
 8. Do **not** add dependencies, frameworks or root folders without asking.
@@ -28,7 +28,6 @@ A skill is the steps from the first question to the last check. Choose one yours
 | --- | --- |
 | Add or change something people see or use | [build-feature](./.agents/skills/build-feature/SKILL.md) |
 | The next task of a feature that has a `TASKS.md` | [next-task](./.agents/skills/next-task/SKILL.md) |
-| Python, an API or tool of others, a webhook | [connect-system](./.agents/skills/connect-system/SKILL.md) |
 | Something is broken, slow or looks wrong | [fix-bug](./.agents/skills/fix-bug/SKILL.md) |
 | Look over a change before it is pushed | [review-change](./.agents/skills/review-change/SKILL.md) |
 | Security audit of the whole app and its packages | [security-audit](./.agents/skills/security-audit/SKILL.md) |
@@ -41,8 +40,7 @@ Read only the files that match the task.
 | Task | Read first |
 | --- | --- |
 | Finding where something lives, adding files, types or data access | [docs/ai/architecture.md](./docs/ai/architecture.md) |
-| API route, server action, sign-in, single sign-on, permissions, uploads, rows of a tenant, the activity log, notifications | [docs/ai/backend.md](./docs/ai/backend.md) |
-| Work that takes longer than a few seconds, a queue, a job, progress, a callback of another system | [docs/ai/background-tasks.md](./docs/ai/background-tasks.md) |
+| API route, server action, sign-in, single sign-on, permissions, uploads, rows of a person, the activity log, notifications | [docs/ai/backend.md](./docs/ai/backend.md) |
 | Choosing, changing or adding a component or a chart | [docs/ai/components.md](./docs/ai/components.md) |
 | Any screen or text a user sees | [docs/ai/design-system.md](./docs/ai/design-system.md) |
 | Starting a session that runs or tests the app, setting up this computer, a database or app that does not start | [docs/ai/development.md](./docs/ai/development.md) |
@@ -51,7 +49,6 @@ Read only the files that match the task.
 | A new feature, with or without its own table | [docs/ai/features.md](./docs/ai/features.md) |
 | Any form, field or input check | [docs/ai/forms.md](./docs/ai/forms.md) |
 | Writing or changing any code | [docs/ai/maintainability.md](./docs/ai/maintainability.md) |
-| Calling another system or API, receiving a webhook, work in Python or another language, connecting a tool of others | [docs/ai/other-systems.md](./docs/ai/other-systems.md) |
 | Building or rearranging a whole page, adding it to the menu | [docs/ai/page-patterns.md](./docs/ai/page-patterns.md) |
 | Routes, Nginx settings, the portslash command, who may open a backend, anything in services/proxy | [docs/ai/proxy.md](./docs/ai/proxy.md) |
 | Public pages and forms without sign-in, a survey, a form for visitors | [docs/ai/public-pages.md](./docs/ai/public-pages.md) |
@@ -69,7 +66,7 @@ Read only the files that match the task.
 npx vitest run tests/unit/x.test.ts         # one test file
 npm run check                               # automatic checks, before finishing
 npm run db:migrate                          # after a change to prisma/schema.prisma
-npm run generate:feature <name> <fields>    # a list with table, page, forms, access and tests
+npm run test:proxy                          # routes, access and addresses, with a real Nginx
 npm run generate:spec <slug>                # new spec and tasks from the template
 npm run docs:sync                           # after a change in .agents/skills or a new file in docs/ai
 ```

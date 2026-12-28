@@ -48,9 +48,8 @@ export async function saveArticle(id: string, article: Article): Promise<ActionR
   return withActionPermission(["article:edit"], async (user) => {
     const parsed = articleSchema.safeParse(article);
     if (!parsed.success) return { error: parsed.error.issues[0].message };
-    const tenant = await getActiveTenant(user);
-    // `where: { id, tenantId }`, and bodyText from getPlainText(body).
-    await updateArticle(tenant.id, id, parsed.data);
+    // `where: { id, userId }`, and bodyText from getPlainText(body).
+    await updateArticle(user.id, id, parsed.data);
     return { success: true };
   });
 }

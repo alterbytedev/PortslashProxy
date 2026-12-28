@@ -7,7 +7,8 @@ ExecStart=/usr/local/lib/portslash/ctl.py
 StandardInput=socket
 StandardOutput=socket
 StandardError=journal
-RuntimeMaxSec=120
+# A first certificate takes a while.
+RuntimeMaxSec=300
 NoNewPrivileges=true
 ProtectHome=true
 PrivateTmp=true

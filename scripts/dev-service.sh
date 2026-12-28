@@ -39,7 +39,7 @@ url="https://$host:$HTTPS_PORT"
 mkdir -p "$(dirname "$UNIT")"
 cat > "$UNIT" << TEXT
 [Unit]
-Description=Dev server of alterbyte-saas-kit
+Description=Dev server of portslash
 After=network-online.target
 
 [Service]

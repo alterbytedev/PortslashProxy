@@ -2,57 +2,36 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button, ConfirmDialog } from "@/components/ui";
-import { ChangeRolePanel } from "@/components/dashboard/tenant/ChangeRolePanel";
-import { deleteUser, sendPasswordReset, setSuperAdmin } from "@/lib/server/platform-actions";
+import { Button, ConfirmDialog, Modal } from "@/components/ui";
+import type { PasswordLink } from "@/lib/server/account-links";
+import { deleteUser, makePasswordReset, setSuperAdmin } from "@/lib/server/platform-actions";
 import { useRefreshList, useServerAction } from "@/hooks";
 import { startImpersonating } from "@/lib/server/impersonation-actions";
-import { getRolesBelow, type TenantRole } from "@/lib/rbac";
-import { changeUserRole } from "@/lib/server/tenant-actions";
+import { PasswordLinkNote } from "./PasswordLinkNote";
 import { USERS, type UserRow } from "./users";
 
-/** In the tenant they are in. */
-export function ChangeRoleButton({ user }: { user: UserRow }) {
-  const [open, setOpen] = useState(false);
-  const refresh = useRefreshList(USERS);
+export function ResetPasswordButton({ user }: { user: UserRow }) {
+  const [made, setMade] = useState<PasswordLink>();
+  const { run, pending } = useServerAction();
 
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        Change role
+      <Button
+        variant="outline"
+        loading={pending}
+        onClick={() =>
+          run(async () => {
+            const result = await makePasswordReset(user.id);
+            if (result?.data) setMade(result.data);
+            return result;
+          })
+        }
+      >
+        Reset password
       </Button>
-      <ChangeRolePanel
-        open={open}
-        onOpenChange={setOpen}
-        person={{ name: user.name, email: user.email, role: (user.membership?.role ?? "viewer") as TenantRole }}
-        roles={getRolesBelow("super-admin")}
-        action={changeUserRole.bind(null, user.id)}
-        onSuccess={() => void refresh()}
-      />
-    </>
-  );
-}
-
-export function SendResetLinkButton({ user }: { user: UserRow }) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        Send reset link
-      </Button>
-      <ConfirmDialog
-        open={open}
-        onOpenChange={setOpen}
-        title="Send password reset link"
-        description={`Email ${user.email} a link to choose a new password? The current one works until they do.`}
-        confirmLabel="Send link"
-        onConfirm={async () => {
-          const result = await sendPasswordReset(user.id);
-          if (!result?.error) toast.success(`Reset link sent to ${user.email}`);
-          return result;
-        }}
-      />
+      <Modal open={made !== undefined} onOpenChange={() => setMade(undefined)} title="Reset password" description="The current password works until they choose a new one.">
+        {made && <PasswordLinkNote made={made} email={user.email} valid="one hour" />}
+      </Modal>
     </>
   );
 }
@@ -64,22 +43,22 @@ export function SuperAdminButton({ user, disabled }: { user: UserRow; disabled: 
   return (
     <>
       <Button variant="outline" disabled={disabled} onClick={() => setOpen(true)}>
-        {user.superAdmin ? "Remove as super admin" : "Make super admin"}
+        {user.superAdmin ? "Make visitor" : "Make admin"}
       </Button>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
-        title={user.superAdmin ? "Remove as super admin" : "Make super admin"}
+        title={user.superAdmin ? "Make visitor" : "Make admin"}
         description={
           user.superAdmin
-            ? `${user.email} can no longer open the pages under Platform. Their role stays the same.`
-            : `${user.email} can then manage every user, what roles can do, and the site settings, just like you.`
+            ? `${user.email} can then only open apps, and change nothing.`
+            : `${user.email} can then manage routes, accounts and settings, just like you.`
         }
-        confirmLabel={user.superAdmin ? "Remove" : "Make super admin"}
+        confirmLabel={user.superAdmin ? "Make visitor" : "Make admin"}
         onConfirm={async () => {
           const result = await setSuperAdmin(user.id, !user.superAdmin);
           if (result?.error) return result;
-          toast.success(user.superAdmin ? "No longer a super admin" : "Now a super admin");
+          toast.success(user.superAdmin ? "Now a visitor" : "Now an admin");
           await refresh();
         }}
       />
@@ -102,7 +81,7 @@ export function DeleteUserButton({
   const handleConfirm = async () => {
     const result = await deleteUser(user.id);
     if (result?.error) return result;
-    toast.success("User removed");
+    toast.success("Account removed");
     await refresh();
     onDeleted();
   };
@@ -110,13 +89,13 @@ export function DeleteUserButton({
   return (
     <>
       <Button variant="destructive" disabled={disabled} onClick={() => setOpen(true)}>
-        Remove user
+        Remove account
       </Button>
       <ConfirmDialog
         open={open}
         onOpenChange={setOpen}
-        title="Remove user"
-        description={`Remove ${user.email}? What they made stays. This cannot be undone.`}
+        title="Remove account"
+        description={`Remove ${user.email}? This cannot be undone.`}
         confirmLabel="Remove"
         variant="destructive"
         onConfirm={handleConfirm}
@@ -125,7 +104,7 @@ export function DeleteUserButton({
   );
 }
 
-/** Looks at the site as this person. Shown only for people who are not super admins; see impersonation.ts */
+/** Looks at the site as this person. Shown only for people who are not admins; see impersonation.ts */
 export function LookAsButton({ user }: { user: UserRow }) {
   const { run, pending } = useServerAction();
   return (

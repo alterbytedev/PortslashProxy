@@ -80,13 +80,12 @@ The sign-in page here gets a button too, for people who start on this side.
 | Person | What happens |
 | --- | --- |
 | Has an account here with the same email | Is signed in, and stays the same person with the same role |
-| New, and invited | Gets an account, and accepts the invitation |
-| New, and sign-up is open or there is a single tenant | Gets an account, by the same rules as signing up here |
-| New, and sign-up is closed | Is asked to get an invitation first |
+| New, and sign-up is open | Gets an account, by the same rules as signing up here |
+| New, and sign-up is closed | Is told to ask an admin for an account |
 | Email not confirmed on the other website | Is refused |
-| Super admin here | Is refused, and signs in with the password |
+| Admin here | Is refused, and signs in with the password |
 
-Roles are given here, never by the other website. Super admins are left out on purpose: a mistake
+Roles are given here, never by the other website. Admins are left out on purpose: a mistake
 in the other website would otherwise open everything.
 
 ## Signing out

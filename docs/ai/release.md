@@ -14,13 +14,11 @@ read_when: Pushing, merging, deploying, a database migration for a live site, a 
 Push and merge only when the user asked. Before a push to `main`: `npm run check` passes.
 
 GitHub runs `npm run check` and `npm run e2e:smoke` on every push (`.github/workflows/ci.yml`). It does
-**not** hold back a deployment: a host that builds every push, such as Vercel, also deploys one that fails
-a test. Look at the result on GitHub after a push.
+**not** hold back an update: `git pull && sudo ./setup.sh` also takes a version that fails a test. Look at the result on GitHub after a push.
 
 ## Database changes
 
-A build runs the new migrations on the database of its environment (`npm run build`). When preview and
-production share one database, pushing **any branch** changes the live database: say so before you push.
+`setup.sh` makes a backup first, and the build runs the new migrations while the old version still runs.
 
 A migration must work with the version that is still running, and with the one before it after a rollback:
 
@@ -33,13 +31,12 @@ Never change a migration that was pushed. Never run `prisma db push` or `migrate
 
 ## After a deployment
 
-1. Wait until the host says it is ready.
+1. `sudo portslash status` says that every part runs.
 2. `npm run smoke https://the-address` looks at it without signing in.
 3. A change that people see: do it once yourself on the live site, or say that you could not.
 
 ## Going back
 
-On Vercel choose the last good deployment under **Deployments** and **Instant Rollback**; on your own server,
-see [deployment.md](../guide/deployment.md). This brings back the app, **not the database**, which is why
+See [deployment.md](../guide/deployment.md). This brings back the app, **not the database**, which is why
 a migration has to work with the version before it. Then fix the cause and release again: do not leave
 `main` and the live site apart.

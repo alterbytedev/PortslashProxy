@@ -6,7 +6,7 @@ import { deleteSessionCookie, setSessionCookie } from "better-auth/cookies";
 import { z } from "zod";
 
 /**
- * The way back: holds the session of the super admin. Signed, and not readable by scripts. That a session is one to look
+ * The way back: holds the session of the admin. Signed, and not readable by scripts. That a session is one to look
  * with stands in the session itself (`impersonatedBy`), because the browser can drop a cookie.
  */
 const IMPERSONATOR_COOKIE = "impersonator";
@@ -14,7 +14,7 @@ const IMPERSONATOR_COOKIE = "impersonator";
 /** Looking as someone else ends by itself after this long. */
 const HOURS = 1;
 
-/** The cookie holds two sessions: the one of the super admin, and the one they look with. */
+/** The cookie holds two sessions: the one of the admin, and the one they look with. */
 const SEPARATOR = ".";
 
 /** What could stay with the account, or end what its owner does, after looking has ended. */
@@ -24,8 +24,8 @@ const OWNER_ONLY =
 type Looking = { token: string; createdAt: Date; impersonatedBy?: string | null };
 
 /**
- * The session of the super admin, but only together with the session it was made for. Without that check, whoever
- * signs in next on this browser could press "Back to my account" and be the super admin.
+ * The session of the admin, but only together with the session it was made for. Without that check, whoever
+ * signs in next on this browser could press "Back to my account" and be the admin.
  */
 async function readAdminToken(ctx: GenericEndpointContext, currentToken: string): Promise<string | null> {
   const value = await ctx.getSignedCookie(IMPERSONATOR_COOKIE, ctx.context.secret);
@@ -39,8 +39,8 @@ function clearCookie(ctx: GenericEndpointContext) {
 }
 
 /**
- * Super admins look at the site as one of its people, to find what they see. Only super admins can start it,
- * never as another super admin, and each start is in the activity log of the tenant. See docs/ai/backend.md#second-step-passkeys-and-looking-as-someone-else
+ * Admins look at the site as one of its people, to find what they see. Only admins can start it,
+ * never as another admin, and each start is in the activity log. See docs/ai/backend.md#second-step-passkeys-and-looking-as-someone-else
  */
 export const impersonation = () => ({
   id: "impersonation",
@@ -51,12 +51,12 @@ export const impersonation = () => ({
       { method: "POST", body: z.object({ userId: z.string().min(1) }), use: [sessionMiddleware] },
       async (ctx) => {
         const me = ctx.context.session.user as { id: string; superAdmin?: boolean | null };
-        if (me.superAdmin !== true) throw new APIError("FORBIDDEN", { message: "Only a super admin can do this." });
+        if (me.superAdmin !== true) throw new APIError("FORBIDDEN", { message: "Only an admin can do this." });
         if (ctx.body.userId === me.id) throw new APIError("BAD_REQUEST", { message: "That is you already." });
         const target = await ctx.context.internalAdapter.findUserById(ctx.body.userId);
         if (!target) throw new APIError("NOT_FOUND", { message: "That person does not exist." });
         if ((target as { superAdmin?: boolean | null }).superAdmin === true) {
-          throw new APIError("FORBIDDEN", { message: "Super admins cannot be looked at as someone else." });
+          throw new APIError("FORBIDDEN", { message: "Admins cannot be looked at as someone else." });
         }
 
         const session = await ctx.context.internalAdapter.createSession(
@@ -96,7 +96,7 @@ export const impersonation = () => ({
         await ctx.context.internalAdapter.deleteSession(current);
         if (!admin || (admin.user as { superAdmin?: boolean | null }).superAdmin !== true) {
           deleteSessionCookie(ctx);
-          throw new APIError("FORBIDDEN", { message: "Your session as a super admin has ended. Sign in again." });
+          throw new APIError("FORBIDDEN", { message: "Your session as an admin has ended. Sign in again." });
         }
         await setSessionCookie(ctx, admin, false);
         return ctx.json({ ok: true });

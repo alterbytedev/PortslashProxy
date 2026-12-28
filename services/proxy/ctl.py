@@ -10,7 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import store  # noqa: E402
 from problem import Problem  # noqa: E402
 
-LONGEST = 64 * 1024
+# A backup with hundreds of routes fits.
+LONGEST = 1024 * 1024
 
 
 def answer(line: bytes) -> dict:

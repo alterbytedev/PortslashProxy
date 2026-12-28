@@ -5,8 +5,6 @@ import type { Prisma } from "@/generated/prisma";
 import type { ListQuery } from "@/lib/server/api-helpers";
 import { prisma } from "@/lib/server/prisma";
 import { changeWithRules, RuleError, type Tx } from "@/lib/server/rules";
-import { addToOnlyTenant } from "./tenancy.service";
-import { leaveBeforeDeletion } from "./tenant.service";
 import { MAX_NAME } from "@/lib/validation/user";
 import type { UserSummary } from "@/lib/types";
 
@@ -18,26 +16,20 @@ const userSummarySelect = {
   emailVerified: true,
   createdAt: true,
   updatedAt: true,
-  // The name and the role, never what is in the tenant.
-  membership: { select: { role: true, tenant: { select: { name: true } } } },
 } satisfies Prisma.UserSelect;
 
 export const USER_SORT_FIELDS = ["createdAt", "name", "email"] as const;
 
 export interface UserQuery extends ListQuery<(typeof USER_SORT_FIELDS)[number]> {
-  /** A role in a tenant, or "none" for people without one. */
-  role?: string;
   superAdmin?: boolean;
   verified?: boolean;
 }
 
-export async function listUserPage({ skip, take, sort, order, search, role, superAdmin, verified }: UserQuery) {
+export async function listUserPage({ skip, take, sort, order, search, superAdmin, verified }: UserQuery) {
   const contains = { contains: search, mode: "insensitive" as const };
   const where: Prisma.UserWhereInput = {
     ...(search && { OR: [{ name: contains }, { email: contains }] }),
-    // Super admins are above the roles, so they are only in the list of their own.
-    ...(role && { membership: role === "none" ? null : { role } }),
-    superAdmin: role ? false : superAdmin,
+    superAdmin,
     emailVerified: verified,
   };
   const [items, total] = await Promise.all([
@@ -48,17 +40,10 @@ export async function listUserPage({ skip, take, sort, order, search, role, supe
   return { items, total };
 }
 
-/** Without a password: nobody can sign in until the person chose one with the emailed link. */
-export async function addUser(email: string): Promise<UserSummary> {
+/** Without a password: nobody can sign in until the person chose one with the link. */
+export function addUser(email: string, superAdmin: boolean): Promise<UserSummary> {
   const name = email.split("@")[0].slice(0, MAX_NAME) || "User";
-  return changeWithRules(async (tx) => {
-    const user = await tx.user.create({
-      data: { id: randomUUID(), name, email, emailVerified: false },
-      select: userSummarySelect,
-    });
-    await addToOnlyTenant(tx, [user]);
-    return user;
-  });
+  return prisma.user.create({ data: { id: randomUUID(), name, email, emailVerified: false, superAdmin }, select: userSummarySelect });
 }
 
 export function findUser(id: string) {
@@ -66,7 +51,7 @@ export function findUser(id: string) {
 }
 
 /**
- * Runs a change and undoes it when it would leave no super admin. Someone who
+ * Runs a change and undoes it when it would leave no admin. Someone who
  * did not verify their email cannot get in, so they do not count.
  */
 function keepSuperAdmin(change: (tx: Tx) => Promise<void>): Promise<void> {
@@ -75,7 +60,7 @@ function keepSuperAdmin(change: (tx: Tx) => Promise<void>): Promise<void> {
     const before = await count();
     await change(tx);
     if (before > 0 && (await count()) === 0) {
-      throw new RuleError("The platform needs a super admin. Make someone else super admin first.");
+      throw new RuleError("There must be an admin. Make someone else admin first.");
     }
   });
 }
@@ -86,10 +71,8 @@ export function setSuperAdmin(userId: string, superAdmin: boolean): Promise<void
   });
 }
 
-/** Refused for the only admin of a tenant with other people in it. */
 export function deleteUser(userId: string): Promise<void> {
   return keepSuperAdmin(async (tx) => {
-    await leaveBeforeDeletion(tx, userId);
     await tx.user.delete({ where: { id: userId } });
   });
 }

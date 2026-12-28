@@ -3,11 +3,9 @@
 import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useTenantWords } from "@/components/providers/tenant-words-provider";
 import { Link } from "@/components/ui/link";
 import { dashboardNav, getCurrentNav, getVisibleNav, type NavSection } from "@/config/nav";
 import type { Permission } from "@/lib/rbac";
-import { getPageName } from "@/lib/tenant-words";
 import { cn } from "@/lib/utils";
 
 interface SidebarNavProps {
@@ -24,7 +22,6 @@ export function SidebarNav({
   userPermissions,
   collapsed = false,
 }: SidebarNavProps) {
-  const words = useTenantWords();
   const pathname = usePathname();
   const sections = getVisibleNav(dashboardNav, userPermissions);
   const currentHref = getCurrentNav(sections, pathname)?.item.href;
@@ -45,9 +42,7 @@ export function SidebarNav({
         </p>
       )}
       <ul className="space-y-px">
-        {items.map((item) => {
-          const { href, icon: Icon } = item;
-          const itemLabel = getPageName(item, words);
+        {items.map(({ href, icon: Icon, label: itemLabel }) => {
           const current = href === currentHref;
           return (
             <li key={href}>

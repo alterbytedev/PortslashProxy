@@ -57,10 +57,10 @@ describe("nav helpers", () => {
   it("finds the most specific current page", () => {
     const current = (path: string) => getCurrentNav(dashboardNav, path);
     expect(current("/dashboard")?.item.label).toBe("Routes");
-    expect(current("/dashboard/platform/users")?.item.label).toBe("Users");
-    expect(current("/dashboard/platform/roles/x")).toMatchObject({
-      section: "Platform",
-      item: { label: "Roles" },
+    expect(current("/dashboard/platform/users")?.item.label).toBe("Accounts");
+    expect(current("/dashboard/platform/server/x")).toMatchObject({
+      section: "Settings",
+      item: { label: "Server" },
     });
   });
 
@@ -72,9 +72,9 @@ describe("nav helpers", () => {
       ]);
 
     expect(labels([])).toEqual([]);
-    expect(labels(["platform:users"])).toContain("Users");
-    expect(labels(["platform:users"])).not.toContain("Roles");
-    expect(labels(PERMISSIONS)).toContain("Roles");
+    expect(labels(["platform:users"])).toContain("Accounts");
+    expect(labels(["platform:users"])).not.toContain("Server");
+    expect(labels(PERMISSIONS)).toContain("Server");
   });
 });
 
@@ -84,7 +84,7 @@ describe("SidebarNav", () => {
     render(<SidebarNav userPermissions={PERMISSIONS} collapsed />);
     const current = container.querySelectorAll('[aria-current="page"]');
     expect(current).toHaveLength(1);
-    expect(current[0].textContent).toBe("Users");
+    expect(current[0].textContent).toBe("Accounts");
   });
 });
 

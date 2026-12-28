@@ -2,7 +2,7 @@ import "server-only";
 
 import { decodeJwt } from "jose";
 import { prisma } from "@/lib/server/prisma";
-import { isSignupAllowed } from "./tenancy.service";
+import { isSignupEnabled } from "@/lib/server/site-config";
 
 /** The name of the other website in `Account.providerId`, and in the address it sends people back to. */
 export const SSO_PROVIDER = "sso";
@@ -12,12 +12,12 @@ export type SsoRefusal = "sso_email" | "sso_super_admin" | "sso_closed";
 
 /**
  * Whether someone may come in through the other website. The same rules as for
- * signing up here, and never as a super admin: a mistake in the other website
+ * signing up here, and never as an admin: a mistake in the other website
  * would otherwise open this whole platform.
  */
 export async function getRefusal(person: { id?: string; email: string; emailVerified: boolean }, isNew: boolean): Promise<SsoRefusal | null> {
   if (!person.emailVerified) return "sso_email";
-  if (isNew) return (await isSignupAllowed(person.email)) ? null : "sso_closed";
+  if (isNew) return (await isSignupEnabled()) ? null : "sso_closed";
   const user = await prisma.user.findUnique({ where: { id: person.id }, select: { superAdmin: true } });
   return user?.superAdmin ? "sso_super_admin" : null;
 }

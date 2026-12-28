@@ -63,20 +63,11 @@ const envSchema = z.object({
   SSO_JWKS_URL: emptyToUndefined,
   /** Where portslash-ctl listens, see docs/ai/proxy.md */
   PROXY_SOCKET: z.preprocess((v) => (v === "" || v === undefined ? "/run/portslash.sock" : v), z.string()),
-  /** The Python service in services/automation, see docs/guide/other-systems.md. Read by src/config/systems.ts */
-  AUTOMATION_URL: emptyToUndefined,
-  AUTOMATION_SECRET: emptyToUndefined,
   /** Push notifications: all three or none. Make the keys with `npx web-push generate-vapid-keys` */
   VAPID_PUBLIC_KEY: emptyToUndefined,
   VAPID_PRIVATE_KEY: emptyToUndefined,
   /** The push services write here when something is wrong, such as mailto:you@example.com */
   VAPID_SUBJECT: emptyToUndefined,
-  /** Payments, see src/config/payments.ts. The keys stay here, never in the database. */
-  STRIPE_SECRET_KEY: emptyToUndefined,
-  STRIPE_WEBHOOK_SECRET: emptyToUndefined,
-  XENDIT_SECRET_KEY: emptyToUndefined,
-  /** Xendit sends it back with every message, so a message from anyone else is refused. */
-  XENDIT_CALLBACK_TOKEN: emptyToUndefined,
   /** Set by Vercel. The error log keeps them, to know which version failed. */
   VERCEL_GIT_COMMIT_SHA: emptyToUndefined,
   VERCEL_ENV: emptyToUndefined,
@@ -138,15 +129,9 @@ function loadEnv() {
     SSO_PUBLIC_KEY: process.env.SSO_PUBLIC_KEY,
     SSO_JWKS_URL: process.env.SSO_JWKS_URL,
     PROXY_SOCKET: process.env.PROXY_SOCKET,
-    AUTOMATION_URL: process.env.AUTOMATION_URL,
-    AUTOMATION_SECRET: process.env.AUTOMATION_SECRET,
     VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
     VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
     VAPID_SUBJECT: process.env.VAPID_SUBJECT,
-    STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
-    STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
-    XENDIT_SECRET_KEY: process.env.XENDIT_SECRET_KEY,
-    XENDIT_CALLBACK_TOKEN: process.env.XENDIT_CALLBACK_TOKEN,
     VERCEL_GIT_COMMIT_SHA: process.env.VERCEL_GIT_COMMIT_SHA,
     VERCEL_ENV: process.env.VERCEL_ENV,
   });

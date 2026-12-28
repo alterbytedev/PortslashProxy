@@ -54,14 +54,14 @@ Each AC should be testable (manual, unit, or e2e). Map tests in the PR or in `te
 - **Services:** `src/lib/server/services/` — <!-- service module(s) -->
 - **API:** `src/app/api/` — <!-- routes -->
 - **UI:** `src/app/dashboard/` + `src/components/dashboard/` — <!-- pages/components -->
-- **Start:** <!-- the whole `npm run generate:feature` command for a list of a tenant, or: by hand, because ... -->
+- **Start:** <!-- the page or part to copy from, or: new, because ... -->
 
 ## Security & access
 
-<!-- Rows belong to a tenant (`tenantId`). Describe permissions, from which role on, and row ownership. -->
+<!-- Describe permissions, whether visitors have them, and row ownership. -->
 
-- **Auth / roles:** <!-- e.g. from viewer, from admin, super admins only -->
-- **Ownership / IDOR:** <!-- e.g. `where: { id, tenantId }` on every read/write; see docs/ai/backend.md -->
+- **Auth / roles:** <!-- everyone with an account, or only admins -->
+- **Ownership / IDOR:** <!-- e.g. `where: { id, userId }` on every read/write; see docs/ai/backend.md -->
 - **Secrets / PII:** <!-- none / notes -->
 
 ## Observability / errors

@@ -25,11 +25,10 @@ the server action checks them again with the same one.
      return withActionPermission(["project:create"], async (user) => {
        const parsed = parseForm(projectSchema, formData);
        if (!parsed.success) return parsed;
-       const tenant = await getActiveTenant(user);
-       if (await nameExists(tenant.id, parsed.data.name)) {
+       if (await nameExists(user.id, parsed.data.name)) {
          return fieldError("name", "You already have a project with this name");
        }
-       await createProject(tenant.id, parsed.data);
+       await createProject(user.id, parsed.data);
        revalidatePath("/dashboard/projects");
        return { success: true };
      });

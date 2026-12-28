@@ -8,7 +8,7 @@ import { passkeyNameSchema, passwordConfirmSchema, twoFactorCodeSchema } from "@
 import { parseForm, type ActionResult } from "@/lib/forms";
 
 interface SecuritySettingsProps {
-  /** Allowed by an admin in the site settings. */
+  /** Allowed by an admin under Settings, Server. */
   twoFactorAllowed: boolean;
   passkeyAllowed: boolean;
   /** Whether this person has a second step now. */

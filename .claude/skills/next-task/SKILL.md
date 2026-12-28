@@ -1,6 +1,6 @@
 ---
 name: next-task
-description: Does the next open task of a feature that was split into tasks, from docs/specs/<slug>/TASKS.md, and nothing more. Use it when someone says "next task", "continue with the invoices", "do task 3", or names a TASKS.md, best in a new session and also with a smaller model. Not for a feature without tasks (build-feature) or for something broken (fix-bug).
+description: Does the next open task of a feature that was split into tasks, from docs/specs/<slug>/TASKS.md, and nothing more. Use it when someone says "next task", "continue with the address page", "do task 3", or names a TASKS.md, best in a new session and also with a smaller model. Not for a feature without tasks (build-feature) or for something broken (fix-bug).
 ---
 
 # Do the next task
@@ -19,7 +19,6 @@ Do not explore the rest of the app. Missing something? Search for that one name.
 
 | You find | Do |
 | --- | --- |
-| A `generate:feature` command that is not the one on the "Start" line of the spec | Run the one of the spec: the user agreed to that one |
 | A path or name that changed | Use the new one, and write it in the notes |
 | It needs a table, permission, page or package that the spec does not name | **Stop** and ask |
 | It asks for something the rules in `AGENTS.md` forbid | **Stop** and say which rule |

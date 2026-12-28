@@ -9,7 +9,7 @@ owner: ""
 
 # portslash
 
-What this product is and must do. Phase 1 is built and phase 2 is under way, see §10 and §15. Changes between drafts are in §16.
+What this product is and must do. Phases 1 and 2 are built, see §10 and §15. Changes between drafts are in §16.
 
 ## 1. Summary
 
@@ -52,7 +52,7 @@ localhost:4001        →  https://example.com/shop/
 sudo ./setup.sh
   → installs the packages, starts the services
   → prints:  https://<server-IP>/portslash/setup?token=...
-Open it in a browser → 4 steps → Dashboard
+Open it in a browser → 3 steps → Dashboard
 ```
 For a remote server without a public IP, `setup.sh` also prints an `ssh -L` command to open the wizard from your own computer.
 
@@ -99,7 +99,7 @@ WebSocket and streaming work without a setting. Names: small letters, numbers an
 | S5 | Leaves other sites in the same Nginx alone. |
 | S6 | `setup.sh --uninstall` removes portslash. Routes and database only go with `--purge`. |
 
-It starts from the wrapper's `scripts/install-production.sh`, which already handles Node.js, PostgreSQL, swap, rollback to the previous version, nightly backups and Let's Encrypt. Its questions move to the wizard.
+It grew from the install script of the template, whose questions moved to the wizard.
 
 ### 5.4 `/portslash/setup`
 
@@ -108,9 +108,9 @@ It starts from the wrapper's `scripts/install-production.sh`, which already hand
 | 1. Admin account | Email and password | (required) |
 | 2. Address | How people reach this server (§5.5) | Server IP |
 | 3. Security | Access for new routes, two-factor | Require login |
-| 4. Done | Summary and "Add your first route" | |
 
 - It only opens with the **one-time token** from `setup.sh`. Without it, whoever opens the address first could become the admin.
+- After the last step the dashboard opens, on the list of routes.
 - When finished, `/portslash/setup` leads to Settings and cannot be used again.
 
 ### 5.5 Address: how people reach this server
@@ -146,7 +146,7 @@ A wrong address could lock the admin out. A new one must be opened and confirmed
 ### 5.7 CLI
 
 For recovery and automation, with the same rules as the dashboard:
-`portslash add | list | edit | rename | remove | status | reset-admin | wizard-link`
+`portslash add | list | edit | rename | on | off | remove | status | address | reset-admin | wizard-link`
 
 ## 6. Architecture
 
@@ -189,8 +189,8 @@ It uses the dashboard session itself, which works because everything is on one a
 | Forged `X-Portslash-User` from a visitor | Overwritten or removed |
 | Dashboard down | "Require login" routes show "Sign-in is not available right now" (`503`), "Public" routes keep working |
 
-- **Data:** no new tables. Routes are in `routes.json`.
-- **Start:** by hand, because routes are not rows in the database.
+- **Data:** new model `EmailConfig`, the mail server of Settings. Routes are in `routes.json`.
+- **Start:** new, because routes are not rows in the database.
 
 ## 7. Security
 
@@ -216,12 +216,13 @@ Base: [`alterbytedev/portslash-nginx-proxy`](https://github.com/alterbytedev/por
 **Removed**
 - Home: `src/app/home/`, `src/components/home/`, `src/config/home.ts`, `src/config/home-features.ts`, `tests/component/home.test.tsx`, and what refers to them in `site.ts`, `nav.ts`, `sitemap.ts`, `auth-page-layout.tsx`, tests and documents.
 - Sample pages: `npm run samples:remove`.
-- Not used here: payments, survey, the Python service and the tenant menus. The tenant tables stay, set to one tenant, because roles depend on them.
+- Not used here: payments, survey, the Python service, messages of other systems, background tasks, and **tenants with their tables, roles, invitations and activity log**. Kept, they were a second kind of role behind the two of §5.2, and a menu that nobody needs.
 
 **Changed**
 - Everything moves under `/portslash` with the `basePath` setting of Next.js, and opens on the list of routes. Addresses that are written out in the code (requests from the browser, sign-in, emails) have to follow.
 - Three menu entries: **Routes**, **Activity** (who changed what, and when), **Settings**.
-- Admin and Visitor use the existing roles.
+- Admin is `superAdmin` of the template. Everyone else is a Visitor.
+- An admin always gets the link for a new account or password on the screen, because many servers send no email.
 - The site address is read from `.env` at the start, so changing it restarts the dashboard through `portslash-ctl`.
 
 **Added:** Routes, `/portslash/setup`, Settings, the session check and the password check before changes.
@@ -231,7 +232,7 @@ Base: [`alterbytedev/portslash-nginx-proxy`](https://github.com/alterbytedev/por
 Everything is in this repository, as an extension of the template it started from.
 
 ```
-setup.sh            # phase 2
+setup.sh            # installs, updates, removes
 services/proxy/     # the core: rules for routes, Nginx settings, CLI, portslash-ctl, systemd units
 src/                # the dashboard
 ```
@@ -243,7 +244,7 @@ The core is Python without packages: it is on every Debian and Ubuntu, and check
 | Phase | Content | Done when |
 | --- | --- | --- |
 | **1. Core** (done) | `routes.json`, `portslash-ctl`, CLI, auth wrapper in Nginx | Add, edit, rename and remove work from the terminal; a refused config always rolls back |
-| **2. Dashboard and install** | Wrapper without Home, Routes, sign-in, `setup.sh`, wizard, Settings, Address with tunnel instructions | Everything in §11 passes on a clean server |
+| **2. Dashboard and install** (built) | Wrapper without Home, Routes, sign-in, `setup.sh`, wizard, Settings, Address with tunnel instructions | Everything in §11 passes on a clean server |
 | **3. After real use** | Subdomain per route, access per person | Only if someone needs it |
 
 **This server:** the `syafatools` route and Funnel move over after phase 2 passes on a test server. `expose` keeps running until then, and its config is backed up first.
@@ -289,10 +290,11 @@ The core is Python without packages: it is on every Debian and Ubuntu, and check
 
 ## 15. Next step
 
-Rest of phase 2: menu of three entries, Settings, `/portslash/setup`, `setup.sh`. Done: the dashboard under `/portslash` without Home and samples, Routes, sign-in for apps, the password before changes.
+Use it on this server, and see what is missing. Not built: R7 (detected apps), until someone asks for it.
 
 ## 16. Changes between drafts
 
+- **Draft 7:** the tenant tables go too, and everything that rested on them. The wizard has three steps: the fourth was only a summary.
 - **Draft 6:** `/proxy-settings` becomes `/portslash`, and the wizard moves under it: `/portslash/setup`.
 - **Draft 5:** the dashboard moves from its own port to `/proxy-settings`. One port and one tunnel command; no separate ticket any more; a password check before changes.
 - **Draft 4:** in English. Tunnels are instructions only, no longer modules that portslash installs and manages; the separate tunnel phase is gone.

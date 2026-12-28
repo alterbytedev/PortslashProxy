@@ -4,15 +4,15 @@ import { RouteTable } from "@/components/dashboard/routes/RouteTable";
 import { Page } from "@/components/layout/Page";
 import { Callout } from "@/components/ui";
 import { env } from "@/config/env";
+import { getPermissions } from "@/lib/rbac";
 import { requirePageAccess } from "@/lib/server/auth";
-import { getPermissions } from "@/lib/server/permissions";
 import { listRoutes, ProxyDownError } from "@/lib/server/services/proxy.service";
 
 export const metadata: Metadata = { title: "Routes" };
 
 export default async function RoutesPage() {
   const user = await requirePageAccess("/dashboard");
-  const canManage = (await getPermissions(user)).includes("platform:site");
+  const canManage = getPermissions(user).includes("platform:site");
   const origin = new URL(env.APP_URL).origin;
   const list = await listRoutes().catch((error: unknown) => {
     if (error instanceof ProxyDownError) return null;

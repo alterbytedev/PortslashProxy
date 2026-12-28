@@ -77,7 +77,6 @@ also gets a short unit test, so that part stays automatic.
 | Service, helper, calculation | `tests/unit/*.test.ts` |
 | Component with behaviour | `tests/component/*.test.tsx` |
 | Sign-in, access, main user journey | `tests/e2e/*.spec.ts` |
-| The Python service | `services/automation/test_automation.py`, run with `npm run test:automation` |
 | Routes and Nginx | `services/proxy/test_proxy.py`, run with `npm run test:proxy` |
 | New service function, table, page with `[id]`, or shared function that takes a list | A line in `tests/speed` or `growth.test.tsx`, see [speed.md](./speed.md#add-something-new) |
 
@@ -98,7 +97,7 @@ An error with a code or a report from the error log: see [errors.md](./errors.md
 | Hydration mismatch | `Date`, `Intl`, `Math.random` or `window` while rendering; a `div` inside a `p`. Use `formatDate` from `src/lib/utils.ts` |
 | Field is empty, then fills in | Form values only set in the browser: also pass `defaultValue` |
 | Route answers 500 | Missing `await`, `params` not awaited, Zod `parse` instead of `parseBody` |
-| A role is refused | `from` in `src/config/nav.ts`, the ticks on the Roles page, or code that checks the role name |
+| A visitor is refused | `platform` in `src/config/nav.ts`, or code that checks `superAdmin` |
 | "server-only" build error | Server code reached a client component. Pass props instead |
 | Page is slow, or `npm run speed` fails | [speed.md](./speed.md) |
 | Page scrolls sideways | A child wider than the screen. Add `min-w-0` to the flex or grid child |

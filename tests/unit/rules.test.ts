@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { prisma, tx } = vi.hoisted(() => {
   const tx = {
     user: { count: vi.fn(), update: vi.fn(), delete: vi.fn() },
-    tenantMember: { findUnique: vi.fn(), delete: vi.fn() },
   };
   return { tx, prisma: { $transaction: vi.fn() } };
 });
@@ -22,12 +21,12 @@ beforeEach(() => {
 const superAdmins = (before: number, after: number) =>
   tx.user.count.mockResolvedValueOnce(before).mockResolvedValueOnce(after);
 
-describe("the last super admin", () => {
+describe("the last admin", () => {
   it("cannot be taken away, by changing or by deleting", async () => {
     superAdmins(1, 0);
     await expect(setSuperAdmin("u", false)).rejects.toThrow(RuleError);
     superAdmins(1, 0);
-    await expect(deleteUser("u")).rejects.toThrow("needs a super admin");
+    await expect(deleteUser("u")).rejects.toThrow("must be an admin");
     // Someone who cannot sign in yet does not count.
     expect(tx.user.count).toHaveBeenCalledWith({ where: { superAdmin: true, emailVerified: true } });
   });

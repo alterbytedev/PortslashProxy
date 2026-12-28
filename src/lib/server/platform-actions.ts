@@ -1,25 +1,19 @@
 "use server";
 
 import type { UserSummary } from "@/lib/types";
-import { sendResetLink, sendWelcomeLink } from "./account-links";
-import { isEmailReady } from "./email";
+import { sendResetLink, sendWelcomeLink, type PasswordLink } from "./account-links";
 import { isDuplicate } from "./prisma-errors";
 import { notify } from "./services/notification.service";
 import { checkRateLimit } from "./rate-limit";
 import { logSecurity } from "./services/security-log.service";
 import { saveSiteConfig } from "./site-config";
 import { showRules, withActionPermission, type ActionResult } from "./action-helpers";
-import * as tenancy from "./services/tenancy.service";
 import * as users from "./services/user.service";
-import { saveRoleLevels } from "./services/role.service";
-import { getRoleLevels } from "@/lib/rbac";
 import { fieldError, parseForm } from "@/lib/forms";
+import { isAdminRole } from "@/lib/rbac";
 import { updateSiteConfigSchema } from "@/lib/validation/site-config";
-import { roleLevelsSchema } from "@/lib/validation/role-levels";
 import { addUserSchema } from "@/lib/validation/user";
 import { revalidatePath } from "next/cache";
-
-const NO_EMAIL = "This site cannot send email yet. Set SMTP_* first.";
 
 export async function updateSiteConfig(formData: FormData): Promise<ActionResult> {
   return withActionPermission(["platform:site"], async (actor) => {
@@ -39,37 +33,21 @@ export async function updateSiteConfig(formData: FormData): Promise<ActionResult
   });
 }
 
-/** Its own action, because it changes more than a setting: who is in a tenant, and whether sign-up is open. */
-export async function setMultiTenant(multiTenant: boolean): Promise<ActionResult> {
-  return withActionPermission(["platform:site"], (actor) =>
-    showRules(async () => {
-      await tenancy.setMultiTenant(multiTenant === true);
-      await logSecurity("site.changed", actor, { detail: multiTenant === true ? "Many tenants" : "One tenant" });
-      revalidatePath("/", "layout");
-    })
-  );
-}
-
-/** The person gets a link to choose a password: nobody else ever knows it. */
-export async function addUser(formData: FormData): Promise<ActionResult> {
+/** The person gets a link to choose a password: nobody else ever knows it. The answer has the link, for the admin to hand over. */
+export async function addUser(formData: FormData): Promise<ActionResult<PasswordLink>> {
   return withActionPermission(["platform:users"], async (actor) => {
     const parsed = parseForm(addUserSchema, formData);
     if (!parsed.success) return parsed;
-    if (!isEmailReady) return { error: NO_EMAIL };
 
     let user: UserSummary;
     try {
-      user = await users.addUser(parsed.data.email);
+      user = await users.addUser(parsed.data.email, isAdminRole(parsed.data.role));
     } catch (error) {
       if (isDuplicate(error)) return fieldError("email", "This email already has an account");
       throw error;
     }
-    await logSecurity("user.added", actor, { detail: user.email });
-    revalidatePath("/dashboard/platform", "layout");
-    if (!(await sendWelcomeLink(user))) {
-      return { error: "The user was added, but the email could not be sent. Look under Errors, then send a reset link." };
-    }
-    return { success: true };
+    await logSecurity("user.added", actor, { detail: `${user.email}, ${parsed.data.role}` });
+    return { success: true, data: await sendWelcomeLink(user) };
   });
 }
 
@@ -82,8 +60,8 @@ export async function setSuperAdmin(userId: string, superAdmin: boolean): Promis
       await logSecurity(superAdmin ? "super-admin.given" : "super-admin.removed", actor, { detail: (await users.findUser(userId))?.email });
       revalidatePath("/dashboard/platform", "layout");
       await notify([userId], superAdmin
-        ? { title: "You are now a super admin", text: "You can open the pages under Platform.", href: "/dashboard" }
-        : { title: "You are no longer a super admin", text: "The pages under Platform are closed for you.", href: "/dashboard" });
+        ? { title: "You are now an admin", text: "You can change routes and settings.", href: "/dashboard" }
+        : { title: "You are now a visitor", text: "You can open apps, and no longer change anything.", href: "/dashboard" });
     });
   });
 }
@@ -102,31 +80,18 @@ export async function deleteUser(userId: string): Promise<ActionResult> {
 }
 
 /**
- * Emails the person a link to choose a new password. A super admin never sets one:
- * whoever knows it could sign in as that person and read what is in their tenant.
+ * A link with which the person chooses a new password. An admin never sets one:
+ * whoever knows it could sign in as that person.
  */
-export async function sendPasswordReset(userId: string): Promise<ActionResult> {
+export async function makePasswordReset(userId: string): Promise<ActionResult<PasswordLink>> {
   return withActionPermission(["platform:users"], async (actor) => {
-    if (!isEmailReady) return { error: NO_EMAIL };
     if (!(await checkRateLimit("admin-reset", actor.id)).allowed) {
       return { error: "Too many reset links. Try again in an hour." };
     }
     const user = await users.findUser(userId);
-    if (!user) return { error: "User not found" };
-    if (!(await sendResetLink(user))) return { error: "The email could not be sent. Look under Errors." };
+    if (!user) return { error: "Account not found" };
+    const made = await sendResetLink(user);
     await logSecurity("user.reset-link", actor, { detail: user.email });
-    return { success: true };
-  });
-}
-
-/** What the roles in every tenant can do. Anything the form leaves out keeps its default. */
-export async function updateRoleLevels(formData: FormData): Promise<ActionResult> {
-  return withActionPermission(["platform:site"], async (actor) => {
-    const parsed = parseForm(roleLevelsSchema, formData);
-    if (!parsed.success) return parsed;
-    await saveRoleLevels(getRoleLevels(parsed.data.levels));
-    await logSecurity("roles.changed", actor);
-    revalidatePath("/dashboard", "layout");
-    return { success: true };
+    return { success: true, data: made };
   });
 }

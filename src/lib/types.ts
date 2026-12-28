@@ -1,5 +1,4 @@
 import type { Prisma } from "@/generated/prisma";
-import type { Rank, TenantRole } from "@/lib/rbac";
 
 export type SiteConfig = Prisma.SiteConfigGetPayload<Record<string, never>>;
 export type UserSummary = Prisma.UserGetPayload<{
@@ -11,7 +10,6 @@ export type UserSummary = Prisma.UserGetPayload<{
     emailVerified: true;
     createdAt: true;
     updatedAt: true;
-    membership: { select: { role: true; tenant: { select: { name: true } } } };
   };
 }>;
 
@@ -25,56 +23,6 @@ export interface ErrorIssueRow {
   count: number;
   lastSeenAt: Date;
   resolved: boolean;
-}
-
-export type BackgroundTaskStatus = "running" | "paused" | "succeeded" | "failed" | "cancelled";
-
-/** One line of `TaskList`. Built by `listTasks`. */
-export interface BackgroundTaskRow {
-  id: string;
-  title: string;
-  status: BackgroundTaskStatus;
-  done: number;
-  total: number;
-  error: string | null;
-  /** False for work of another system. */
-  canPause: boolean;
-  createdAt: Date;
-}
-
-/** The tenant that a request works in, with the role of the person in it. */
-export interface ActiveTenant {
-  id: string;
-  name: string;
-  role: TenantRole;
-  /** The role, or "super-admin". Show this one, and ask it who may be managed. */
-  rank: Rank;
-}
-
-export interface TenantMemberRow {
-  id: string;
-  name: string;
-  email: string;
-  role: TenantRole;
-  rank: Rank;
-}
-
-/** An invitation as the invited person sees it. */
-export interface InviteForMe {
-  id: string;
-  role: TenantRole;
-  tenantName: string;
-}
-
-/** One tenant as a super admin sees it. */
-export interface TenantRow {
-  id: string;
-  name: string;
-  createdAt: Date;
-  memberCount: number;
-  admins: string[];
-  /** Open invitations for an admin. */
-  invitedAdmins: string[];
 }
 
 /** One line under the bell. */
@@ -111,4 +59,15 @@ export interface ProxySettings {
   access: ProxyRoute["access"];
   max_upload_mb: number;
   timeout: number;
+  /** Where Nginx waits for a tunnel, on this server only. */
+  tunnel_port: number;
+  /** Null: only a tunnel leads here. */
+  https_port: number | null;
+}
+
+/** How people reach this server. */
+export interface ServerAddress {
+  kind: "ip" | "domain" | "tunnel";
+  /** Without a slash at the end. */
+  url: string;
 }

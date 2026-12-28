@@ -1,6 +1,6 @@
 import "server-only";
 
-/** A name without a dot, such as `localhost` or `automation` in Docker, only exists on the own network. */
+/** A name without a dot, such as `localhost` or `db` in Docker, only exists on the own network. */
 const isInternal = ({ hostname }: URL) => !hostname.includes(".") || hostname === "127.0.0.1" || hostname.endsWith(".internal");
 
 /** The address of another system in a setting. Without https, someone on the way can read and change what is sent. */

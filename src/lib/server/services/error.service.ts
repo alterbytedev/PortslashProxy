@@ -92,7 +92,7 @@ async function save(error: unknown, context: ErrorContext): Promise<void> {
       stack: redact(stack).slice(0, 8000),
       snippet: snippet?.slice(0, 6000),
       userId: context.user?.id,
-      userRole: context.user && (context.user.superAdmin ? "super admin" : "user"),
+      userRole: context.user && (context.user.superAdmin ? "admin" : "user"),
       userAgent: context.userAgent?.slice(0, 300),
       breadcrumbs: context.breadcrumbs?.map(({ at, text }) => ({ at, text: redact(text) })),
       release: env.VERCEL_GIT_COMMIT_SHA,

@@ -1,7 +1,7 @@
 # Developer guide
 
 How to add things to this app, with code you can copy. To install it, see the
-[README](../../README.md#start-on-your-computer). To put it online: [Deployment](./deployment.md).
+[README](../../README.md#start-on-your-computer). On a server: [On your server](./deployment.md).
 
 ## How the app is built
 
@@ -13,16 +13,14 @@ src/
   hooks/          loading and saving data from the browser
   lib/server/     database, sign-in, business logic (never reaches the browser)
   lib/validation/ checks for forms and APIs
-  lib/rbac/       permissions and roles
 prisma/           database tables
+services/proxy/   routes and Nginx, a program of its own
 ```
 
 A page or action checks who the user is and what they sent, calls a function in
 `src/lib/server/services`, and that function talks to the database.
 
-It comes with sign-in, roles, user management, site settings and
-[tenants](./tenants.md), [payments](./payments.md), [background tasks](./background-tasks.md) and a link to
-[other systems](./other-systems.md).
+Routes are not in the database: [the proxy](../ai/proxy.md) keeps them.
 
 ## Add a page
 
@@ -39,7 +37,7 @@ It comes with sign-in, roles, user management, site settings and
      await requirePageAccess("/dashboard/reports");
 
      return (
-       <Page title="Reports" description="Monthly figures for your team.">
+       <Page title="Reports" description="What was opened this month.">
          {/* Your content */}
        </Page>
      );
@@ -57,60 +55,17 @@ It comes with sign-in, roles, user management, site settings and
      label: "Reports",
      icon: ChartColumn,
      permission: "report:read",
-     from: "operator",
    },
    ```
 
-The sidebar, the phone menu, the breadcrumb and the Roles page pick it up. `from`
-is the lowest role that can open it; super admins can change that under **Roles**. See
-[Roles and permissions](./roles-and-permissions.md).
+The sidebar, the phone menu and the breadcrumb pick it up. Everyone with an account can open it. Only admins? Then its
+address starts with `/dashboard/platform/`, its permission with `platform:`, and it gets `platform: true`.
 
 ## Add a list people can edit
 
-One command writes it all: the table, a page with search, forms to add and change, permissions, the
-activity log and tests. Everyone sees the rows of their own tenant.
-
-```bash
-npm run generate:feature project name:text "status:planned|active|done" "dueDate:day?" "budget:money?" icon=FolderKanban
-```
-
-Give the name of **one** of them, then each field with its type:
-
-| Type | Is |
-| --- | --- |
-| `text`, `long` | One line, several lines |
-| `whole`, `money` | A number, an amount with two decimals |
-| `day`, `yesno` | A date, a tick |
-| `planned\|active\|done` | One of these. Needs quotes around it |
-
-A `?` after the type means that people may leave it empty. The first field is a `text`: what people call it by.
-
-Then make the table in the database, and look at it under `/dashboard/projects`:
-
-```bash
-npx prisma format && npm run db:migrate -- --name add_project
-npm run dev
-```
-
-A new table also needs a [spec](../specs/README.md) that names it, or `npm run check` fails:
-`npm run generate:spec project`.
-
-### What it wrote
-
-| File | Does |
-| --- | --- |
-| `prisma/schema.prisma` | The table, with `tenantId`: whose row it is |
-| `src/lib/validation/project.ts` | What may be filled in. The form and the server both use it |
-| `src/lib/server/services/project.service.ts` | All questions to the database. Each names the tenant, so nobody reaches a row of another one by guessing its id |
-| `src/lib/server/project-actions.ts` | What the buttons call. Checks the permission first |
-| `src/app/api/projects/route.ts` | The list, page by page |
-| `src/app/dashboard/projects/page.tsx` | The page |
-| `src/components/dashboard/projects` | The table and the forms |
-| `src/config/nav.ts` | The menu, and from which role on people may see and change it |
-| `tests/unit/project.test.ts`, `tests/speed` | The tests |
-
-It is your code from here on: change what you like. Changed your mind about the fields right away? Undo it
-with git and run the command again. [Which file to change for what](../ai/features.md#after-the-generator).
+In this order: the table in `prisma/schema.prisma` and `npm run db:migrate`, checks in `src/lib/validation`, a service in
+`src/lib/server/services`, actions, the page, its components, tests. A new table also needs a [spec](../specs/README.md)
+that names it, or `npm run check` fails: `npm run generate:spec project`. The rules: [Building a feature](../ai/features.md).
 
 Two working components to copy from:
 
@@ -123,19 +78,16 @@ Two working components to copy from:
 ## Add an API route
 
 Pages and forms in this app do not need one. Add a route for a
-download or another app. For messages of other systems there is already one, see
-[Other systems](./other-systems.md). `src/app/api/projects/route.ts`:
+download or another app. `src/app/api/projects/route.ts`:
 
 ```ts
 import { NextResponse } from "next/server";
 import { parseBody, withAuthUserAndRateLimit } from "@/lib/server/api-helpers";
 import { createProject, listProjects } from "@/lib/server/services/project.service";
-import { getActiveTenant } from "@/lib/server/tenant";
 import { projectSchema } from "@/lib/validation/project";
 
 export const GET = withAuthUserAndRateLimit(async (_request, user) => {
-  const tenant = await getActiveTenant(user);
-  const data = await listProjects(tenant.id);
+  const data = await listProjects(user.id);
   return NextResponse.json({ data, total: data.length });
 });
 
@@ -144,8 +96,7 @@ export const POST = withAuthUserAndRateLimit(async (request, user) => {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
-  const tenant = await getActiveTenant(user);
-  return NextResponse.json({ data: await createProject(tenant.id, parsed.data) }, { status: 201 });
+  return NextResponse.json({ data: await createProject(user.id, parsed.data) }, { status: 201 });
 });
 ```
 
@@ -161,11 +112,11 @@ make 300 requests a minute.
 | 429 | Too many requests |
 | 503 | A service, such as file storage, is not set up |
 
-The app ships with `GET /api/health`, which answers `{ "status": "ok" }`,
+The app ships with `GET /api/health`, which answers `{ "status": "ok" }` and which server it is,
 `GET /api/health/ready` for a load balancer, which answers 503 while the database is out of reach, and
 `/api/auth/*`, which belongs to Better Auth. `POST /api/errors` receives errors
-from the browser for the [error log](./errors.md). Also there: the routes of the bell, background tasks,
-payments, webhooks and single sign-on. The ones that others may call are described at `/api/openapi.json`;
+from the browser for the [error log](./errors.md). Also there: the routes of the bell and
+single sign-on. The ones that others may call are described at `/api/openapi.json`;
 add yours to the list in `src/config/api-docs.ts`.
 
 ### Long lists
@@ -210,13 +161,10 @@ rows again, because anyone can call it:
 
 ```ts
 export async function importCustomers(rows: unknown): Promise<ActionResult> {
-  return withActionPermission(["customers:edit"], async (user) => {
+  return withActionPermission(["platform:customers"], async (user) => {
     const parsed = z.array(customerSchema).min(1).max(1000).safeParse(rows);
     if (!parsed.success) return { error: "These rows cannot be imported." };
-    const tenant = await getActiveTenant(user);
-    await prisma.customer.createMany({
-      data: parsed.data.map((row) => ({ ...row, tenantId: tenant.id })),
-    });
+    await createCustomers(user.id, parsed.data);
     return { success: true };
   });
 }
@@ -265,13 +213,13 @@ add `tasks Task[]` to `Project`, and read both at once:
 
 ```ts
 prisma.task.findMany({
-  where: { project: { tenantId } },
+  where: { project: { userId } },
   include: { project: { select: { name: true } } },
 });
 ```
 
 In the form, choose the project with a `NativeSelect`. On the server, check that
-the chosen project belongs to the tenant before saving.
+the chosen project belongs to the same person before saving.
 
 ## Store files
 
@@ -290,11 +238,11 @@ In the page, `FileUpload` sends each file with progress. The route checks what
 is really in it, and you save only the key in the database:
 
 ```ts
-export const POST = withPermissionAndRateLimit(["documents:edit"], async (request, user) => {
+export const POST = withPermissionAndRateLimit(["platform:documents"], async (request, user) => {
   const file = await readUpload(request, { maxSize: 4_000_000, types: ["application/pdf"] });
   if (!file.ok) return NextResponse.json({ error: file.error }, { status: file.status });
   const key = await putObject(`documents/${randomUUID()}`, file.bytes, file.type);
-  // Save key, file.name and the tenant in the database.
+  // Save key, file.name and user.id in the database.
   return NextResponse.json({ data: { key } }, { status: 201 });
 });
 ```
@@ -321,8 +269,8 @@ with `useLiveUpdates`. It also works with several servers. See [the rules](../ai
 
 ## Timed jobs
 
-Add a name, a cron pattern and the work in `src/config/cron.ts`; on Vercel also a line in `vercel.json`. See
-[Background tasks](./background-tasks.md#timed-jobs).
+Add a name, a cron pattern and the work in `src/config/cron.ts`. It runs inside the dashboard, and may run
+again after a restart, so doing it twice does no harm.
 
 ## Add Google sign-in
 

@@ -1,16 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import {
-  Bug,
-  ShieldCheck,
-  Building,
-  Building2,
-  KeyRound,
-  Route,
-  SlidersHorizontal,
-  UserRound,
-  Users,
-} from "lucide-react";
-import type { TenantRole } from "@/lib/rbac/roles";
+import { Bug, History, Route, Server, Settings, UserRound, Users } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -18,14 +7,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Opens the page, as `resource:action`. Every page under /dashboard needs one. */
   permission?: string;
-  /** Lowest role in a tenant that can open it. Higher roles can too. Left out: only tenant admins. */
-  from?: TenantRole;
-  /** Only for super admins, the people who run the platform. No role in a tenant opens it. */
+  /** Only for admins. Without it, everyone with an account can open the page. */
   platform?: boolean;
-  /** What people can do on the page besides opening it: permission, its name on the Roles page, and the lowest role. */
-  actions?: Readonly<Record<string, { label: string; from: TenantRole }>>;
-  /** Shown next to the permission on the Roles page. */
-  note?: string;
 }
 
 export interface NavSection {
@@ -38,91 +21,22 @@ export interface NavSection {
 
 /**
  * Every dashboard page, in menu order. Add a page here and the menu, the
- * breadcrumb, its permissions and the Roles page follow. `from` is the start:
- * super admins can change it on the Roles page. What they save points to the
- * permissions, so never rename one that is in use.
+ * breadcrumb and its permission follow.
  */
 const sections = [
   {
     items: [
-      {
-        href: "/dashboard",
-        label: "Routes",
-        icon: Route,
-        permission: "app:dashboard",
-        from: "viewer",
-      },
+      { href: "/dashboard", label: "Routes", icon: Route, permission: "app:dashboard" },
+      { href: "/dashboard/platform/activity", label: "Activity", icon: History, permission: "platform:activity", platform: true },
     ],
   },
   {
-    label: "Platform",
+    group: { label: "Settings", icon: Settings },
     items: [
-      {
-        href: "/dashboard/platform/tenants",
-        label: "Tenants",
-        icon: Building2,
-        permission: "platform:tenants",
-        platform: true,
-      },
-      {
-        href: "/dashboard/platform/users",
-        label: "Users",
-        icon: Users,
-        permission: "platform:users",
-        platform: true,
-      },
-      {
-        href: "/dashboard/platform/roles",
-        label: "Roles",
-        icon: KeyRound,
-        permission: "platform:site",
-        platform: true,
-      },
-      {
-        href: "/dashboard/platform/site",
-        label: "Site settings",
-        icon: SlidersHorizontal,
-        permission: "platform:site",
-        platform: true,
-      },
-      {
-        href: "/dashboard/platform/errors",
-        label: "Errors",
-        icon: Bug,
-        permission: "platform:errors",
-        platform: true,
-      },
-      {
-        href: "/dashboard/platform/security",
-        label: "Security log",
-        icon: ShieldCheck,
-        permission: "platform:errors",
-        platform: true,
-      },
-    ],
-  },
-  {
-    label: "Account",
-    items: [
-      {
-        href: "/dashboard/tenant",
-        label: "Tenant",
-        icon: Building,
-        permission: "tenant:read",
-        from: "viewer",
-        actions: {
-          "tenant:manage": { label: "Manage people with a lower role, change the name", from: "admin" },
-          "tenant:activity": { label: "See who changed what", from: "admin" },
-        },
-      },
-      {
-        href: "/dashboard/settings",
-        label: "Account settings",
-        icon: UserRound,
-        permission: "app:account",
-        from: "viewer",
-        note: "Without it, people cannot change their password while signed in.",
-      },
+      { href: "/dashboard/platform/server", label: "Server", icon: Server, permission: "platform:site", platform: true },
+      { href: "/dashboard/platform/users", label: "Accounts", icon: Users, permission: "platform:users", platform: true },
+      { href: "/dashboard/platform/errors", label: "Errors", icon: Bug, permission: "platform:errors", platform: true },
+      { href: "/dashboard/settings", label: "My account", icon: UserRound, permission: "app:account" },
     ],
   },
 ] as const satisfies readonly NavSection[];
@@ -130,14 +44,12 @@ const sections = [
 export const dashboardNav: readonly NavSection[] = sections;
 
 type Item = (typeof sections)[number]["items"][number];
-type DashboardItem = Extract<Item, { permission: string }>;
-type ActionOf<T> = T extends { actions: infer Actions } ? keyof Actions & string : never;
 
-/** Everything a role can allow. */
-export type Permission = DashboardItem["permission"] | ActionOf<DashboardItem>;
+/** Everything an account can allow. */
+export type Permission = Item["permission"];
 
 /** Address of a page in the menu. */
-export type DashboardPath = DashboardItem["href"];
+export type DashboardPath = Item["href"];
 
 /** Keeps the items the user may open. A section left without items is dropped. */
 export function getVisibleNav(
@@ -163,7 +75,7 @@ export function getCurrentNav(
   pathname: string
 ): { section?: string; item: NavItem } | undefined {
   return sections
-    .flatMap(({ label, items }) => items.map((item) => ({ section: label, item })))
+    .flatMap(({ label, group, items }) => items.map((item) => ({ section: label ?? group?.label, item })))
     .filter(
       ({ item }) => pathname === item.href || pathname.startsWith(`${item.href}/`)
     )

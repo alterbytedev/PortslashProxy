@@ -19,8 +19,8 @@ the space between parts stay. `Page` from `@/components/layout` takes care of th
 
 | `width` | For | Used by |
 | --- | --- | --- |
-| `regular` (default) | Settings, one record, a mix of sections | Account settings, Tenant, Roles |
-| `full` | Data that people compare | Users, Errors, Projects, board, calendar, charts |
+| `regular` (default) | Settings, one record, a mix of sections | Server, My account |
+| `full` | Data that people compare | Routes, Accounts, Activity, Errors |
 | `narrow` | One task and nothing beside it | A long form, steps, an import, an invoice |
 
 - **Never set a width yourself** (`max-w-…`) on a page, a section or a form. Pick one of the three. Unsure: `regular`.
@@ -37,7 +37,7 @@ you can see.
 
 ## List page
 
-Used by Users and Errors. Header, toolbar, table, pager, in that order.
+Used by Accounts and Errors. Header, toolbar, table, pager, in that order.
 
 ```tsx
 // src/app/dashboard/projects/page.tsx (server: checks access, reads data)
@@ -102,14 +102,14 @@ the next one opens and keep what was typed when going back.
 
 ## Settings page
 
-Used by Site settings, Account settings and the end of the Tenant page. One
+Used by Server and My account. One
 `SettingsSection` per subject: what it is about on the left, the settings in a frame
 on the right. On a phone they stand below each other.
 
 ```tsx
 <SettingsSection title="Accounts" description="How people get in.">
-  <SettingsRow title="User signups" description="Anyone can create an account.">
-    <Switch aria-label="User signups" checked={open} onCheckedChange={save} />
+  <SettingsRow title="Public sign-up" description="Anyone can make an account.">
+    <Switch aria-label="Public sign-up" checked={open} onCheckedChange={save} />
   </SettingsRow>
 </SettingsSection>
 ```
@@ -135,8 +135,8 @@ stands right below it; every other block names its own period. Use the blocks of
 
 ## Adding a page to the menu
 
-Add it to a section in `src/config/nav.ts` with its `permission`, `from` and `actions`.
-The sidebar, phone menu, breadcrumb, Ctrl+K search and Roles page read from there.
+Add it to a section in `src/config/nav.ts` with its `permission`.
+The sidebar, phone menu, breadcrumb and Ctrl+K search read from there.
 A long list of pages that would push the others out of sight: give their sections the same
 `group`, and the menu shows them as one entry that opens on click.
 Hiding a link is not access control: the page must also call a guard from

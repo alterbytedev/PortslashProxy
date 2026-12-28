@@ -14,7 +14,7 @@ vi.mock("@/config/sso", async (original) => {
   return { readSso, sso: { way: "token", name: "Other", loginUrl: "https://other.com/sso", get key() { return createPublicKey(key.pem); } } };
 });
 vi.mock("@/lib/server/prisma", () => ({ prisma: db }));
-vi.mock("@/lib/server/services/tenancy.service", () => ({ isSignupAllowed: signUpAllowed }));
+vi.mock("@/lib/server/site-config", () => ({ isSignupEnabled: signUpAllowed }));
 
 import { readSso } from "@/config/sso";
 import { endSsoSessions, getRefusal, getSsoSession } from "@/lib/server/services/sso.service";
@@ -101,7 +101,7 @@ describe("a token for signing out", () => {
 
 describe("who may come in", () => {
   const ana = { id: "u", email: "ana@example.com", emailVerified: true };
-  it("follows the rules of signing up, and never lets a super admin in", async () => {
+  it("follows the rules of signing up, and never lets an admin in", async () => {
     signUpAllowed.mockResolvedValue(false);
     expect(await getRefusal(ana, true)).toBe("sso_closed");
     signUpAllowed.mockResolvedValue(true);

@@ -1,17 +1,22 @@
-"""Writes the Nginx settings from the routes. Every value was checked in routes.py: nothing here comes in unread."""
+"""Writes the Nginx settings from the routes. Every value was checked in routes.py or address.py: nothing here comes in unread."""
 
+from pathlib import Path
+
+import address
 from routes import RESERVED
 
 # Better Auth sets fewer than this. Whatever is left after them empties the whole header.
 COOKIES = 8
+# Nginx does not start when it has to listen on something that this computer does not have.
+HAS_IPV6 = Path("/proc/net/if_inet6").exists()
 # The prefixes are added by browsers and Better Auth on https.
 OURS = rf"(?:__Secure-|__Host-)?{RESERVED}\."
 
 HEADERS = """\
 proxy_set_header Host $http_host;
-proxy_set_header X-Real-IP $http_x_forwarded_for;
-proxy_set_header X-Forwarded-For $http_x_forwarded_for;
-proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+proxy_set_header X-Real-IP $portslash_client;
+proxy_set_header X-Forwarded-For $portslash_client;
+proxy_set_header X-Forwarded-Proto $portslash_scheme;
 proxy_set_header X-Forwarded-Host $http_host;
 proxy_set_header Upgrade $http_upgrade;
 proxy_set_header Connection $portslash_connection;"""
@@ -108,14 +113,43 @@ def write_route(route: dict, settings: dict, passwords: str) -> str:
     return "\n".join(parts)
 
 
-def write_config(state: dict, passwords: str) -> str:
+def write_listeners(state: dict, folder: Path) -> str:
+    """The tunnel comes in on this computer. Visitors who come directly get https, on every address."""
+    settings, lines = state["settings"], [f"listen 127.0.0.1:{state['settings']['tunnel_port']};"]
+    ports = {settings["https_port"]} - {None}
+    name, certificate = "_", (folder / "tls/cert.pem", folder / "tls/key.pem")
+    if state["address"] and state["address"]["kind"] == "domain":
+        name, port = address.split(state["address"]["url"])
+        ports.add(port)
+        found = address.certificate_of(name)
+        certificate = (found / "fullchain.pem", found / "privkey.pem")
+    for port in sorted(ports):
+        lines += [f"listen {port} ssl;"] + ([f"listen [::]:{port} ssl;"] if HAS_IPV6 else [])
+    if ports:
+        lines += [f"ssl_certificate {certificate[0]};", f"ssl_certificate_key {certificate[1]};"]
+    return "\n".join([*lines, f"server_name {name};"])
+
+
+def write_plain_http(domain: str) -> str:
+    """Port 80 of our own domain: Let's Encrypt looks here, everyone else goes to https."""
+    body = "\n".join([
+        "listen 80;", *(["listen [::]:80;"] if HAS_IPV6 else []), f"server_name {domain};", "server_tokens off;",
+        location("^~ /.well-known/acme-challenge/", f"root {address.CHALLENGES};", "default_type text/plain;"),
+        location("/", f"return 301 https://{domain}$request_uri;"),
+    ])
+    return f"server {{\n{indent(body, 4)}\n}}\n"
+
+
+def write_config(state: dict, folder: Path, ask_for: str | None = None) -> str:
+    """`ask_for`: a domain that needs its first certificate, so only port 80 can answer for it."""
+    passwords = str(folder / "passwords")
     settings = state["settings"]
     dashboard = f"http://127.0.0.1:{settings['dashboard_port']}"
     no_root = "" if any(route["name"] == "" for route in state["routes"]) else (
         location("= /", f"return 302 /{RESERVED};") + "\n" + location("/", "return 404;")
     )
     server = "\n\n".join(part for part in [
-        f"listen 127.0.0.1:{settings['tunnel_port']};\nserver_name _;\nserver_tokens off;\nabsolute_redirect off;\ndefault_type text/html;",
+        f"{write_listeners(state, folder)}\nserver_tokens off;\nabsolute_redirect off;\ndefault_type text/html;",
         'set $portslash_user "";\nset $portslash_prefix "";\nset $portslash_authorization $http_authorization;',
         "proxy_http_version 1.1;\nproxy_buffering off;\n"
         # Else an app could ask for a service worker outside its own folder.
@@ -138,6 +172,8 @@ def write_config(state: dict, passwords: str) -> str:
         *(write_route(route, settings, passwords) for route in state["routes"]),
         no_root,
     ] if part)
+    current = state["address"]
+    domain = ask_for or (address.split(current["url"])[0] if current and current["kind"] == "domain" else None)
     return f"""\
 # Written by portslash. Do not edit: the next change replaces this file.
 
@@ -150,10 +186,19 @@ map "$request_method $http_accept" $portslash_page {{
     default 0;
     "~^GET .*text/html" 1;
 }}
+# A tunnel says who the visitor is. From everyone else, that would be a visitor who chooses their own address.
+map $server_port $portslash_client {{
+    default $remote_addr;
+    {settings['tunnel_port']} $http_x_forwarded_for;
+}}
+map $server_port $portslash_scheme {{
+    default https;
+    {settings['tunnel_port']} $http_x_forwarded_proto;
+}}
 # What an app gets to see: every cookie but ours.
 {cookie_maps()}
 
 server {{
 {indent(server, 4)}
 }}
-"""
+{write_plain_http(domain) if domain else ""}"""

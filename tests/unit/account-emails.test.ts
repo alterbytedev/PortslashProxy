@@ -20,23 +20,17 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/server/services/security-log.service", async () => (await import("./mocks")).securityLogMock());
 vi.mock("@/lib/server/prisma", () => ({ prisma }));
 vi.mock("@/lib/server/email", () => ({
-  get isEmailReady() {
-    return email.isEmailReady;
-  },
+  isEmailReady: async () => email.isEmailReady,
   sendInBackground: (sending: Promise<unknown>) => void sending,
   sendVerificationEmailLink: email.verify,
   sendPasswordResetEmail: email.reset,
   sendWelcomeEmail: email.welcome,
 }));
 vi.mock("@/lib/server/rate-limit", async () => (await import("./mocks")).rateLimitMock({ checkRateLimit: async () => ({ allowed: allowed.rate }) }));
-const { notify, join } = vi.hoisted(() => ({ notify: vi.fn(), join: vi.fn(async () => {}) }));
+const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/server/services/notification.service", () => ({ notify, PASSWORD_CHANGED: "changed" }));
-vi.mock("@/lib/server/services/tenancy.service", () => ({
-  isSignupAllowed: async () => true,
-  joinOnlyTenant: join,
-  addToOnlyTenant: vi.fn(),
-}));
 vi.mock("@/lib/server/site-config", () => ({
+  isSignupEnabled: async () => true,
   isForgotPasswordEnabled: async () => allowed.reset,
 }));
 vi.mock("@/lib/server/action-helpers", async (original) => ({
@@ -44,7 +38,7 @@ vi.mock("@/lib/server/action-helpers", async (original) => ({
   withActionPermission: (_permissions: string[], run: (user: typeof actor) => unknown) => run(actor),
 }));
 
-import { addUser, sendPasswordReset } from "@/lib/server/platform-actions";
+import { addUser, makePasswordReset } from "@/lib/server/platform-actions";
 import { auth } from "@/lib/server/better-auth";
 
 const person = { id: "", email: "ana@example.com" };
@@ -83,7 +77,7 @@ describe("verification email", () => {
 
 describe("reset link from an admin", () => {
   it("lets the person choose a password, and ends their sessions", async () => {
-    expect(await sendPasswordReset(person.id)).toEqual({ success: true });
+    expect(await makePasswordReset(person.id)).toEqual({ success: true, data: { link: expect.stringContaining("/reset-password/"), sent: true } });
     // Nothing changes before the link is used.
     expect(await signIn("first-password")).toBe(true);
 
@@ -102,17 +96,19 @@ describe("reset link from an admin", () => {
 
   it("also works when people cannot ask for one themselves", async () => {
     allowed.reset = false;
-    await sendPasswordReset(person.id);
+    await makePasswordReset(person.id);
     expect(email.reset).toHaveBeenCalledTimes(1);
   });
 
-  it("says so when the email cannot go out", async () => {
+  it("still gives the link when the email cannot go out", async () => {
+    const unsent = { success: true, data: { link: expect.any(String), sent: false } };
     email.reset.mockResolvedValue(false);
-    expect(await sendPasswordReset(person.id)).toEqual({ error: expect.stringContaining("could not be sent") });
-    allowed.rate = false;
-    expect(await sendPasswordReset(person.id)).toEqual({ error: expect.stringContaining("Too many") });
+    expect(await makePasswordReset(person.id)).toEqual(unsent);
     email.isEmailReady = false;
-    expect(await sendPasswordReset(person.id)).toEqual({ error: expect.stringContaining("cannot send email") });
+    expect(await makePasswordReset(person.id)).toEqual(unsent);
+    expect(email.reset).toHaveBeenCalledTimes(1);
+    allowed.rate = false;
+    expect(await makePasswordReset(person.id)).toEqual({ error: expect.stringContaining("Too many") });
   });
 });
 
@@ -120,7 +116,7 @@ describe("account made by an admin", () => {
   const form = () => {
     const data = new FormData();
     data.set("email", "new@example.com");
-    data.set("superAdmin", "true");
+    data.set("role", "visitor");
     return data;
   };
 
@@ -136,7 +132,7 @@ describe("account made by an admin", () => {
     expect(await addUser(form())).toMatchObject({ success: true });
     const user = db.user.find((row) => row.email === "new@example.com")!;
     expect(db.account.filter((row) => row.userId === user.id)).toHaveLength(0);
-    expect(user).not.toHaveProperty("superAdmin");
+    expect(user.superAdmin).toBe(false);
 
     const [to, link] = email.welcome.mock.calls[0];
     expect(to).toBe("new@example.com");
@@ -149,10 +145,10 @@ describe("account made by an admin", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it("is not made when the site cannot send email", async () => {
+  it("is also made when the site cannot send email: the admin gets the link", async () => {
     email.isEmailReady = false;
-    expect(await addUser(form())).toEqual({ error: expect.stringContaining("cannot send email") });
-    expect(prisma.user.create).not.toHaveBeenCalled();
+    expect(await addUser(form())).toEqual({ success: true, data: { link: expect.stringContaining("/reset-password/"), sent: false } });
+    expect(email.welcome).not.toHaveBeenCalled();
   });
 });
 

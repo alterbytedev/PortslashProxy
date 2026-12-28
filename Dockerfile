@@ -1,4 +1,4 @@
-# Production image. Build and run it as in docs/guide/deployment.md#with-docker
+# Production image. Only the dashboard: Nginx and the proxy are not in it. For a server: setup.sh
 FROM node:26-bookworm-slim AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -25,6 +25,6 @@ USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
   CMD node -e "fetch('http://127.0.0.1:' + process.env.PORT + '/portslash/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
-# Every start first updates the database and makes the first super admin when there is none.
+# Every start first updates the database and makes the first admin when there is none.
 # With several servers, one does that before the others start: MIGRATE_ON_START=false.
 CMD ["sh", "-c", "if [ \"$MIGRATE_ON_START\" != false ]; then npm run db:deploy && npx prisma db seed || exit 1; fi; exec node_modules/.bin/next start -H 0.0.0.0 -p ${PORT}"]

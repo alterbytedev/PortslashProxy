@@ -19,11 +19,13 @@ export default async function VerifyEmailPage() {
     redirect("/dashboard");
   }
 
+  const canSend = await isEmailReady();
+
   return (
     <AuthPageLayout
-      title={isEmailReady ? "Check your email" : "Your email is not verified yet"}
+      title={canSend ? "Check your email" : "Your email is not verified yet"}
       description={
-        isEmailReady
+        canSend
           ? "We sent a verification link to your inbox. Open it to activate your account."
           : "This site cannot send email yet, so there is no link on its way. Ask an administrator."
       }
@@ -34,7 +36,7 @@ export default async function VerifyEmailPage() {
       }
     >
       <p className="mb-6 rounded-md border border-border bg-muted/40 px-3 py-2 text-center text-sm text-foreground">
-        {isEmailReady ? "Sent to" : "Signed in as"} <span className="font-medium">{user.email}</span>
+        {canSend ? "Sent to" : "Signed in as"} <span className="font-medium">{user.email}</span>
       </p>
       <VerifyEmailActions />
     </AuthPageLayout>

@@ -37,11 +37,11 @@ report in `security-reports/`; without one, at all of it.
 | --- | --- |
 | Sign-in (`src/lib/server/better-auth.ts`, `auth-actions.ts`, SSO) | Can someone take over, guess or enumerate an account? Second step, reset and verify links, session end |
 | Looking as someone else | What stays after it ends? Does the server enforce it, not only a cookie? |
-| Access (pages, `src/app/api`, `"use server"` files) | Does each one check on the server? Can an id reach a row of another tenant or person? |
-| Requests from outside (API, webhooks, cron, callbacks) | Signature or secret, `Origin` on a `POST` with a cookie, size and rate limit, what `X-Forwarded-For` is trusted |
+| Access (pages, `src/app/api`, `"use server"` files) | Does each one check on the server? Can an id reach a row of another person? Does the wizard stay closed? |
+| Requests from outside (API, cron, single sign-on) | Signature or secret, `Origin` on a `POST` with a cookie, size and rate limit, what `X-Forwarded-For` is trusted |
 | Server fetches and files (`fetch-picture.ts`, uploads) | Inside addresses, type and size checks |
 | Activity log | Are sign-ins and changes of rights recorded, under the name of who did them? |
-| Settings and deploy (`env.ts`, `next.config.ts`, `Dockerfile`, `scripts`, `.claude`) | Defaults that are unsafe online, headers, secrets, what runs by itself |
+| Settings and deploy (`env.ts`, `next.config.ts`, `setup.sh`, `services/proxy`, `.claude`) | Defaults that are unsafe online, headers, secrets, what runs by itself |
 
 Each finding needs "when X, then Y goes wrong, in `file:line`". Cannot write that? It goes under "Not sure".
 Tried it in a test? Say "proven", else "from reading the code".

@@ -6,6 +6,7 @@ import secrets
 import subprocess
 import time
 
+import address
 import backends
 from problem import Problem
 
@@ -13,7 +14,9 @@ RESERVED = "portslash"
 ACCESS = ("login", "password", "public")
 START = {
     "version": 1,
-    "settings": {"tunnel_port": 8080, "dashboard_port": 3000, "access": "login", "max_upload_mb": 50, "timeout": 3600},
+    "settings": {"tunnel_port": 8080, "dashboard_port": 3000, "https_port": None, "access": "login", "max_upload_mb": 50, "timeout": 3600},
+    "address": None,
+    "pending": None,
     "routes": [],
 }
 
@@ -84,12 +87,16 @@ def claim(state: dict, name: str) -> list[str]:
     return warnings
 
 
+def own_ports(settings: dict) -> set[int]:
+    return {settings["tunnel_port"], settings["dashboard_port"], settings["https_port"]} - {None}
+
+
 def set_fields(state: dict, route: dict, request: dict) -> list[str]:
     settings = state["settings"]
     if "backend" in request:
         scheme, host, port = backends.parse(request["backend"])
         address = backends.look_up(host)
-        if backends.is_local(address) and port in (settings["tunnel_port"], settings["dashboard_port"]):
+        if backends.is_local(address) and port in own_ports(settings):
             raise Problem(f"Port {port} belongs to portslash itself.", "backend")
         route.update(backend=f"{scheme}://{host}:{port}", scheme=scheme, host=host, port=port, address=address)
     if "access" in request:
@@ -176,19 +183,21 @@ def save_settings(state: dict, request: dict) -> tuple[None, list[str]]:
     settings = state["settings"]
     if "access" in request:
         settings["access"] = read_access(request["access"])
-    for field, low, high in (("tunnel_port", 1, 65_535), ("dashboard_port", 1, 65_535), ("max_upload_mb", 1, 100_000), ("timeout", 1, 86_400)):
+    for field, low, high in (("tunnel_port", 1, 65_535), ("dashboard_port", 1, 65_535), ("https_port", 1, 65_535), ("max_upload_mb", 1, 100_000), ("timeout", 1, 86_400)):
         if field in request:
             settings[field] = read_number(request[field], field, low, high)
-    if settings["tunnel_port"] == settings["dashboard_port"]:
-        raise Problem("Nginx and the dashboard each need a port of their own.", "tunnel_port")
+    if len(own_ports(settings)) < (3 if settings["https_port"] else 2):
+        raise Problem("The tunnel, https and the dashboard each need a port of their own.", "tunnel_port")
     for route in state["routes"]:
-        if backends.is_local(route["address"]) and route["port"] in (settings["tunnel_port"], settings["dashboard_port"]):
+        if backends.is_local(route["address"]) and route["port"] in own_ports(settings):
             raise Problem(f"{show_name(route['name'])} uses port {route['port']} already.", "tunnel_port")
     return None, []
 
 
 def tick(state: dict, _request: dict) -> tuple[None, list[str]]:
-    """Every minute: closes what has expired, and follows a backend whose name points to another address."""
+    """Every minute: closes what has expired, goes back from an address that nobody opened, and follows a backend that moved."""
+    if state["pending"] and state["pending"]["until"] <= time.time():
+        state["address"], state["pending"] = state["pending"]["before"], None
     for route in state["routes"]:
         if route["enabled"] and route["expires_at"] and route["expires_at"] <= time.time():
             route["enabled"] = False
@@ -199,7 +208,53 @@ def tick(state: dict, _request: dict) -> tuple[None, list[str]]:
     return None, []
 
 
-ACTIONS = {"add": add, "edit": edit, "rename": rename, "remove": remove, "settings": save_settings, "tick": tick}
+def show_all(state: dict) -> dict:
+    """A backup. With the scrambled passwords, or it could not put them back."""
+    keep = ("name", "backend", "access", "keep_prefix", "enabled", "max_upload_mb", "timeout", "old_names")
+    routes = [
+        {**{key: route[key] for key in keep}, "password": route["password"] and {key: route["password"][key] for key in ("user", "hash")}}
+        for route in state["routes"]
+    ]
+    return {"portslash": 1, "settings": {key: state["settings"][key] for key in ("access", "max_upload_mb", "timeout")}, "routes": routes}
+
+
+def read_hash(value: object) -> dict:
+    user, scrambled = (value.get("user"), value.get("hash")) if isinstance(value, dict) else (None, None)
+    if not isinstance(scrambled, str) or not re.fullmatch(r"\$6\$[./A-Za-z0-9]{1,16}\$[./A-Za-z0-9]{86}", scrambled):
+        raise Problem("A password in this file is damaged.")
+    if not isinstance(user, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,40}", user):
+        raise Problem("A username in this file is damaged.")
+    return {"user": user, "hash": scrambled, "id": secrets.token_hex(8)}
+
+
+def load_all(state: dict, request: dict) -> tuple[None, list[str]]:
+    """Puts a backup back. A route with a name that is here already is replaced; others stay."""
+    file = request.get("file")
+    listed = file.get("routes") if isinstance(file, dict) and file.get("portslash") == 1 else None
+    if not isinstance(listed, list) or not all(isinstance(each, dict) for each in listed):
+        raise Problem("This is not a backup of portslash.", "file")
+    if isinstance(file.get("settings"), dict):
+        save_settings(state, {key: file["settings"][key] for key in ("access", "max_upload_mb", "timeout") if key in file["settings"]})
+    warnings: list[str] = []
+    for each in listed:
+        name = read_name(each.get("name"))
+        state["routes"] = [route for route in state["routes"] if route["name"] != name]
+        try:
+            fields = {key: each[key] for key in ("backend", "keep_prefix", "enabled", "max_upload_mb", "timeout") if key in each}
+            route, notes = add(state, {"name": name, "access": "public", **fields})
+            route["access"] = read_access(each.get("access"))
+            route["password"] = read_hash(each.get("password")) if route["access"] == "password" else None
+            for old in each.get("old_names") or []:
+                old = read_name(old)
+                if old and old not in route["old_names"] and not any(old in [other["name"], *other["old_names"]] for other in state["routes"]):
+                    route["old_names"].append(old)
+        except Problem as problem:
+            raise Problem(f"{show_name(name)}: {problem}", "file") from None
+        warnings += notes
+    return None, warnings
+
+
+ACTIONS = {"add": add, "edit": edit, "rename": rename, "remove": remove, "settings": save_settings, "tick": tick, "import": load_all}
 
 
 def change(state: dict, request: dict) -> tuple[dict, dict | None, list[str]]:

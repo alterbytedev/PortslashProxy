@@ -6,15 +6,19 @@ import getpass
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import address  # noqa: E402
 import store  # noqa: E402
 from problem import Problem  # noqa: E402
 
+# Where setup.sh puts the dashboard.
+HOME = Path("/opt/portslash")
 UNITS = {"m": 60, "h": 3600, "d": 86_400}
 
 
@@ -68,6 +72,15 @@ def make_parser() -> argparse.ArgumentParser:
     for action, text in (("on", "turn a route on"), ("off", "turn a route off and keep its settings"), ("remove", "delete a route")):
         commands.add_parser(action, help=text).add_argument("name")
     commands.add_parser("list", help="show all routes").add_argument("--json", action="store_true")
+    commands.add_parser("status", help="is everything running, and at which address")
+    commands.add_parser("wizard-link", help="a new link to the setup wizard, when the old one is lost")
+    commands.add_parser("reset-admin", help="a new password for an admin, or a new admin").add_argument("email")
+    place = commands.add_parser("address", help="change how people reach this server: portslash address domain apps.example.com")
+    place.add_argument("kind", choices=address.KINDS)
+    place.add_argument("address")
+    start = commands.add_parser("install", help="for setup.sh: the ports, once")
+    for port in ("https_port", "tunnel_port", "dashboard_port"):
+        start.add_argument(port, type=int)
     commands.add_parser("tick", help="turn off what has expired; a timer does this every minute")
     return parser
 
@@ -102,14 +115,57 @@ def show_list(as_json: bool) -> None:
         print("  ".join([*(cell.ljust(width) for cell, width in zip(row, widths)), row[3]]))
 
 
+def show_status() -> bool:
+    state = store.handle({"action": "list"})
+    print(f"Address     {state['address']['url'] if state['address'] else 'not chosen yet'}/portslash")
+    print(f"Tunnel      http://127.0.0.1:{state['settings']['tunnel_port']}")
+    good = True
+    for unit, name in (("nginx", "Nginx"), ("portslash", "Dashboard"), ("portslash-ctl.socket", "Proxy"), ("portslash-tick.timer", "Timer")):
+        told = subprocess.run(["systemctl", "is-active", unit], capture_output=True, text=True).stdout.strip()
+        good = good and told == "active"
+        print(f"{name:<12}{'running' if told == 'active' else f'{told}. See why: journalctl -u {unit}'}")
+    print(f"Routes      {len(state['routes'])}")
+    return good
+
+
+def show_wizard_link() -> None:
+    token = store.handle({"action": "setup-open"})["token"]
+    chosen = store.handle({"action": "list"})["address"]
+    print(f"{chosen['url'] if chosen else 'https://<this server>'}/portslash/setup?token={token}")
+
+
+def reset_admin(email: str) -> int:
+    """The dashboard owns the accounts, so its own code changes them, as its own user."""
+    command = ["runuser", "-u", "portslash", "--", "env", f"HOME={HOME}/cache", f"PATH={HOME}/node/bin:/usr/bin:/bin", "NODE_ENV=production", "npx", "tsx", "scripts/reset-admin.ts", email]
+    return subprocess.run(command, cwd=HOME / "current").returncode
+
+
+def run_other(options: argparse.Namespace) -> bool:
+    """The commands that are not about one route. False: it is not one of these."""
+    if options.action == "list":
+        show_list(options.json)
+    elif options.action == "status":
+        sys.exit(0 if show_status() else 1)
+    elif options.action == "wizard-link":
+        show_wizard_link()
+    elif options.action == "reset-admin":
+        sys.exit(reset_admin(options.email))
+    elif options.action == "address":
+        print(f"Done: {store.handle({**vars(options), 'sure': True})['url']}")
+    elif options.action == "install":
+        store.handle({**vars(options), "action": "settings"})
+    else:
+        return False
+    return True
+
+
 def main() -> None:
     options = make_parser().parse_args()
     # The tests have a folder of their own. Everything else is for root.
     if os.geteuid() != 0 and "PORTSLASH_FOLDER" not in os.environ:
         os.execvp("sudo", ["sudo", "--", str(Path(__file__).resolve()), *sys.argv[1:]])
     try:
-        if options.action == "list":
-            show_list(options.json)
+        if run_other(options):
             return
         done = store.handle(make_request(options))
     except Problem as problem:

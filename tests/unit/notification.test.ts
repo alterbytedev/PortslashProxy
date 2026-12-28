@@ -4,8 +4,6 @@ import { formatAgo } from "@/lib/utils";
 const { db, reportError } = vi.hoisted(() => ({
   db: {
     notification: { createMany: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
-    tenantMember: { findMany: vi.fn() },
-    user: { findUnique: vi.fn() },
   },
   reportError: vi.fn(),
 }));
@@ -15,7 +13,7 @@ vi.mock("@/lib/server/report-error", () => ({ reportError }));
 vi.mock("@/lib/server/auth", () => ({ requireVerifiedAuth: async () => ({ id: "me" }) }));
 
 import { markNotificationsRead } from "@/lib/server/notification-actions";
-import { listNotifications, notify, notifyAddress, notifyManagers } from "@/lib/server/services/notification.service";
+import { listNotifications, notify } from "@/lib/server/services/notification.service";
 
 beforeEach(() => vi.resetAllMocks());
 
@@ -33,32 +31,17 @@ describe("notify", () => {
   it("never stops the change that it is about", async () => {
     const lost = new Error("no database");
     db.notification.createMany.mockRejectedValue(lost);
-    db.tenantMember.findMany.mockRejectedValue(lost);
-    db.user.findUnique.mockRejectedValue(lost);
     await expect(notify(["a"], { title: "x" })).resolves.toBeUndefined();
-    await expect(notifyManagers("w", "a", { title: "x" })).resolves.toBeUndefined();
-    await expect(notifyAddress("a@example.com", { title: "x" })).resolves.toBeUndefined();
-    expect(reportError.mock.calls).toEqual([[lost, "notification"], [lost, "notification"], [lost, "notification"]]);
-  });
-
-  it("asks nothing of the database when there is nobody to tell", async () => {
-    db.tenantMember.findMany.mockResolvedValue([]);
-    await notifyManagers("w", "a", { title: "x" });
-    db.user.findUnique.mockResolvedValue(null);
-    await notifyAddress("nobody@example.com", { title: "x" });
-    expect(db.notification.createMany).not.toHaveBeenCalled();
+    expect(reportError.mock.calls).toEqual([[lost, "notification"]]);
   });
 });
 
 describe("reading", () => {
-  it("names the person in every query, and hides tenants they are not in", async () => {
+  it("names the person in every query", async () => {
     db.notification.findMany.mockResolvedValue([{ id: "1", title: "x", text: null, href: null, readAt: new Date(), createdAt: new Date(0) }]);
     const rows = await listNotifications("me");
     expect(rows[0]).toEqual({ id: "1", title: "x", text: null, href: null, isRead: true, createdAt: new Date(0) });
-    expect(db.notification.findMany.mock.calls[0][0].where).toEqual({
-      userId: "me",
-      OR: [{ tenantId: null }, { tenant: { members: { some: { userId: "me" } } } }],
-    });
+    expect(db.notification.findMany.mock.calls[0][0].where).toEqual({ userId: "me" });
   });
 
   it("marks only the person's own, and refuses nonsense", async () => {
