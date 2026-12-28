@@ -13,11 +13,4 @@ describe("languages", () => {
     expect(translate("en", "locale.label")).toBe("Language");
     expect(translate("id", "locale.label")).toBe("Bahasa");
   });
-
-  // samples:start
-  it("fills in the values between braces", () => {
-    expect(translate("en", "survey.intro", { company: "Acme" })).toContain("team of Acme.");
-    expect(translate("id", "survey.intro", { company: "Acme" })).toContain("tim Acme");
-  });
-  // samples:end
 });

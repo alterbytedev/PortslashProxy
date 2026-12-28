@@ -99,7 +99,7 @@ processor core:
 | Where people go after signing in, two super admins at once, links to files | `tests/unit/path-after-login.test.ts`, `platform-actions.test.ts`, `r2.test.ts` |
 | Reading and checking forms, the error log | `tests/unit/forms.test.ts`, `error-log.test.ts`, `errors-route.test.ts`, `browser-errors.test.ts` |
 | Users, roles, shared list logic | other files in `tests/unit` |
-| Form, tables in the browser and from the server, a lost connection, homepage, steps, menu, buttons | `tests/component` |
+| Form, tables in the browser and from the server, a lost connection, steps, menu, buttons | `tests/component` |
 | Days, moving cards, CSV import, page search, QR codes | `tests/unit/dates.test.ts`, `tests/unit/qr.test.ts`, `tests/component/csv-import.test.tsx` |
 | Uploads: what is really in a file, limits, cancel and retry; reading CSV | `tests/unit/files.test.ts`, `tests/component/file-upload.test.tsx` |
 | Writing and pasting: what is allowed in the text, copies from Word, Google Docs, websites and Notepad, pictures, saving by itself | `tests/unit/rich-text.test.tsx`, `tests/unit/paste.test.ts`, `tests/unit/fetch-picture.test.ts`, `tests/component/use-auto-save.test.tsx` |

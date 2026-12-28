@@ -4,9 +4,9 @@ import { CHECKS, smoke } from "../../scripts/smoke.mjs";
 /** A site that does what it should. */
 async function good(url: URL) {
   const headers = new Headers({ "content-security-policy": "x", "x-frame-options": "DENY", "x-content-type-options": "nosniff" });
-  if (url.pathname === "/dashboard") headers.set("location", "/login");
-  if (url.pathname === "/api/auth/verify-email") headers.set("location", "/login?verify=first");
-  return new Response(null, { status: url.pathname === "/api/tasks" ? 403 : 200, headers });
+  if (url.pathname === "/portslash/dashboard") headers.set("location", "/portslash/login");
+  if (url.pathname === "/portslash/api/auth/verify-email") headers.set("location", "/portslash/login?verify=first");
+  return new Response(null, { status: url.pathname === "/portslash/api/tasks" ? 403 : 200, headers });
 }
 
 describe("npm run smoke", () => {

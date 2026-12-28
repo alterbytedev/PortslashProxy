@@ -1,80 +1,39 @@
-import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { PlatformOverview } from "@/components/dashboard/platform/PlatformOverview";
-import { ContentSection } from "@/components/layout/ContentSection";
+import { AppList } from "@/components/dashboard/routes/AppList";
+import { RouteTable } from "@/components/dashboard/routes/RouteTable";
 import { Page } from "@/components/layout/Page";
-import { ButtonLink } from "@/components/ui/button-link";
-import { DescriptionList } from "@/components/ui/description-list";
+import { Callout } from "@/components/ui";
+import { env } from "@/config/env";
 import { requirePageAccess } from "@/lib/server/auth";
 import { getPermissions } from "@/lib/server/permissions";
-import { getUserOverview } from "@/lib/server/services/user.service";
-import { getSiteConfig, readTenantWords } from "@/lib/server/site-config";
-import { getActiveTenant } from "@/lib/server/tenant";
-import { RANK_DESCRIPTIONS } from "@/lib/rbac";
-// samples:start
-import { SampleOverview } from "./samples/overview/SampleOverview";
-// samples:end
-import { needsSecondStep } from "@/lib/server/second-step";
+import { listRoutes, ProxyDownError } from "@/lib/server/services/proxy.service";
 
-export const metadata: Metadata = { title: "Overview" };
+export const metadata: Metadata = { title: "Routes" };
 
-export default async function DashboardPage(
-  // samples:start
-  { searchParams }: PageProps<"/dashboard">
-  // samples:end
-) {
+export default async function RoutesPage() {
   const user = await requirePageAccess("/dashboard");
-
-  // samples:start
-  // A dashboard with made-up numbers. docs/guide/samples.md says how to make it yours.
-  if ((await searchParams).view !== "real") {
-    return (
-      <SampleOverview
-        actions={
-          <ButtonLink href="/dashboard?view=real" variant="outline">
-            {user.superAdmin ? "Platform figures" : "Your access"}
-          </ButtonLink>
-        }
-      />
-    );
-  }
-  // samples:end
-
-  // Figures about everyone are for a super admin with all that it takes.
-  if (needsSecondStep(user)) redirect("/dashboard/settings");
-  if (user.superAdmin) {
-    const [users, site] = await Promise.all([getUserOverview(), getSiteConfig()]);
-    return (
-      <Page width="full" title="Overview" description="Who uses the platform and how the site is set up.">
-        <PlatformOverview users={users} site={site} />
-      </Page>
-    );
-  }
-
-  const [tenant, permissions, words] = await Promise.all([getActiveTenant(user), getPermissions(user), readTenantWords()]);
+  const canManage = (await getPermissions(user)).includes("platform:site");
+  const origin = new URL(env.APP_URL).origin;
+  const list = await listRoutes().catch((error: unknown) => {
+    if (error instanceof ProxyDownError) return null;
+    throw error;
+  });
 
   return (
     <Page
-      title="Overview"
-      description={`You work in ${tenant.name}.`}
-      actions={
-        permissions.includes("tenant:read") && (
-          <ButtonLink href="/dashboard/tenant" variant="outline">
-            {permissions.includes("tenant:manage") ? "Invite and manage people" : "See who is in it"}
-          </ButtonLink>
-        )
-      }
+      width={canManage ? "full" : "regular"}
+      title={canManage ? "Routes" : "Apps"}
+      description={canManage ? "Every app behind this address, and who can open it." : "What you can open here."}
     >
-      <ContentSection title="Your access">
-        <DescriptionList
-          items={[
-            { label: "Email", value: user.email },
-            ...(words.multiTenant ? [{ label: "Tenant", value: tenant.name }] : []),
-            { label: "Role", value: words.roles[tenant.rank] },
-            { label: "What it is for", value: RANK_DESCRIPTIONS[tenant.rank] },
-          ]}
-        />
-      </ContentSection>
+      {!list ? (
+        <Callout variant="destructive">
+          {canManage ? "The proxy service does not answer. On the server, look at: systemctl status portslash-ctl.socket" : "The list is not available now. Try again in a moment."}
+        </Callout>
+      ) : canManage ? (
+        <RouteTable routes={list.routes} settings={list.settings} origin={origin} />
+      ) : (
+        <AppList names={list.routes.filter(({ enabled }) => enabled).map(({ name }) => name)} origin={origin} />
+      )}
     </Page>
   );
 }

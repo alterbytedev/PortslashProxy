@@ -94,8 +94,10 @@ def set_fields(state: dict, route: dict, request: dict) -> list[str]:
         route.update(backend=f"{scheme}://{host}:{port}", scheme=scheme, host=host, port=port, address=address)
     if "access" in request:
         route["access"] = read_access(request["access"])
-    if request.get("password") is not None:
-        route["password"] = read_password(request["password"])
+    password = request.get("password")
+    # Only the username that it has: the password stays.
+    if password is not None and not (route["password"] and password == {"user": route["password"]["user"]}):
+        route["password"] = read_password(password)
     if route["access"] != "password":
         route["password"] = None
     elif not route["password"]:
@@ -140,7 +142,10 @@ def add(state: dict, request: dict) -> tuple[dict, list[str]]:
 
 def edit(state: dict, request: dict) -> tuple[dict, list[str]]:
     route = find(state, request.get("name"))
-    return route, set_fields(state, route, request)
+    warnings = set_fields(state, route, request)
+    if "new_name" in request:
+        warnings += rename(state, request)[1]
+    return route, warnings
 
 
 def rename(state: dict, request: dict) -> tuple[dict, list[str]]:

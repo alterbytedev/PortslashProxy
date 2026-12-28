@@ -50,7 +50,7 @@ export default defineConfig({
       : []),
     {
       command: "npm run dev",
-      url: "http://localhost:3000",
+      url: "http://localhost:3000/portslash/login",
       // When true, your manual server must be `npm run dev:e2e`, or auth rate limits can block signup/login e2e,
       // and needs `sso` below for sso.spec.ts.
       // When Playwright starts the server itself (nothing on :3000), `env` below always applies.

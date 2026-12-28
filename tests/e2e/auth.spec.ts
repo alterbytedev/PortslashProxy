@@ -6,7 +6,7 @@
  * injects that env for you.
  */
 import { test, expect } from "@playwright/test";
-import { closeSignup, inviteToNewTenant, markUserEmailVerified } from "./prepare-user";
+import { closeSignup, deleteUser, inviteToNewTenant, markUserEmailVerified } from "./prepare-user";
 import {
   expectLoggedInDashboard,
   expectLoggedInVerifyEmail,
@@ -22,9 +22,12 @@ const TEST_PASSWORD = "password123";
 test.describe.configure({ mode: "serial", timeout: 120_000 });
 
 test.describe("Auth and Authorization flows", () => {
+  // With one tenant, a tenant that stays behind would take the people of the next run.
+  test.afterAll(() => deleteUser(TEST_EMAIL));
+
   test("nobody can sign up without an invitation while sign-up is closed", async ({ page }) => {
     await closeSignup();
-    await page.goto("/signup");
+    await page.goto("/portslash/signup");
     await page.getByLabel("Email").fill(TEST_EMAIL);
     await page.getByLabel("Password").fill(TEST_PASSWORD);
     await page.getByRole("button", { name: "Create account" }).click();
@@ -60,7 +63,7 @@ test.describe("Auth and Authorization flows", () => {
   test("login with invalid credentials shows error", async ({ page }) => {
     await page.context().clearCookies();
 
-    await page.goto("/login", { waitUntil: "domcontentloaded" });
+    await page.goto("/portslash/login", { waitUntil: "domcontentloaded" });
     await page.getByLabel("Email").fill("invalid@example.com");
     await page.getByLabel("Password").fill("wrongpassword");
     await page.getByRole("button", { name: "Sign in" }).click();
@@ -77,27 +80,24 @@ test.describe("Auth and Authorization flows", () => {
     await page.context().clearCookies();
     await expectNoSessionForProtectedRoutes(page);
 
-    await page.goto("/dashboard/platform/users", {
+    await page.goto("/portslash/dashboard/platform/users", {
       waitUntil: "domcontentloaded",
     });
     await expect(page).toHaveURL(/\/login/);
   });
 
-  test("a verified user accepts the invitation before the dashboard opens", async ({ page }) => {
+  test("a verified user joins the only tenant with the role of the invitation", async ({ page }) => {
     await markUserEmailVerified(TEST_EMAIL);
     await submitLogin(page, TEST_EMAIL, TEST_PASSWORD);
-    await expect(page).toHaveURL(/\/welcome$/);
-
-    await page.getByRole("button", { name: "Accept" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole("link", { name: "Tenant: E2E Ltd" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Apps" })).toBeVisible();
   });
 
   test("a tenant admin is forbidden from platform pages", async ({ page }) => {
     await submitLogin(page, TEST_EMAIL, TEST_PASSWORD);
     await expectLoggedInDashboard(page);
 
-    await page.goto("/dashboard/platform/users", {
+    await page.goto("/portslash/dashboard/platform/users", {
       waitUntil: "domcontentloaded",
     });
 
@@ -107,7 +107,7 @@ test.describe("Auth and Authorization flows", () => {
   test("a tenant admin invites someone and takes it back", async ({ page }) => {
     await submitLogin(page, TEST_EMAIL, TEST_PASSWORD);
     await expectLoggedInDashboard(page);
-    await page.goto("/dashboard/tenant");
+    await page.goto("/portslash/dashboard/tenant");
     const invited = `guest-${TEST_EMAIL}`;
     await page.getByRole("button", { name: "Add member" }).click();
     await page.getByRole("dialog").getByLabel("Email").fill(invited);
@@ -122,7 +122,7 @@ test.describe("Auth and Authorization flows", () => {
     await submitLogin(page, TEST_EMAIL, TEST_PASSWORD);
     await expectLoggedInDashboard(page);
 
-    await page.goto("/dashboard/settings", {
+    await page.goto("/portslash/dashboard/settings", {
       waitUntil: "domcontentloaded",
     });
     await expect(
@@ -142,7 +142,7 @@ test.describe("Auth and Authorization flows", () => {
 
     await expectNoSessionForProtectedRoutes(page);
 
-    await page.goto("/dashboard/settings", {
+    await page.goto("/portslash/dashboard/settings", {
       waitUntil: "domcontentloaded",
     });
     await expect(page).toHaveURL(/\/login/);

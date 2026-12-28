@@ -64,6 +64,9 @@ describe("API routes", () => {
     "src/app/api/payments/stripe/route.ts",
     "src/app/api/payments/xendit/route.ts",
     "src/app/sso/route.ts",
+    // These two are the question itself: whether a visitor is signed in, for Nginx and for the visitor.
+    "src/app/api/gate/route.ts",
+    "src/app/open/[[...path]]/route.ts",
   ];
 
   it("all check who asks", () => {

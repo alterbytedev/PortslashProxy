@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE_PATH } from "@/config/base-path";
 import { useEffect } from "react";
 import { useReportWebVitals } from "next/web-vitals";
 import type { Vital } from "@/lib/vitals";
@@ -9,7 +10,7 @@ const waiting: Vital[] = [];
 function send() {
   if (waiting.length === 0) return;
   // Goes on when the page closes, which a normal request does not.
-  navigator.sendBeacon("/api/analytics/vitals", new Blob([JSON.stringify(waiting.splice(0, 20))], { type: "application/json" }));
+  navigator.sendBeacon(`${BASE_PATH}/api/analytics/vitals`, new Blob([JSON.stringify(waiting.splice(0, 20))], { type: "application/json" }));
 }
 
 function keep(metric: { name: string; value: number; rating: Vital["rating"] }) {

@@ -90,7 +90,7 @@ describe("reset link from an admin", () => {
     const [to, link] = email.reset.mock.calls[0];
     expect(to).toBe(person.email);
     const page = new URL((await auth.handler(new Request(link))).headers.get("location")!);
-    expect(page.pathname).toBe("/reset-password");
+    expect(page.pathname).toBe("/portslash/reset-password");
     db.user[0].emailVerified = true;
     await auth.api.resetPassword({ body: { token: page.searchParams.get("token")!, newPassword: "second-password" } });
     expect(notify).toHaveBeenCalledWith([person.id], "changed");

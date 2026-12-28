@@ -6,13 +6,14 @@
 import { createServer, type IncomingMessage } from "node:http";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
-const APP = "http://localhost:3000";
+const ORIGIN = "http://localhost:3000";
+const APP = `${ORIGIN}/portslash`;
 const OWN = "http://localhost:3999";
 /** Fixed, and never taken from the address: else a token could be sent to a stranger. */
 const CALLBACK = `${APP}/api/auth/callback/sso`;
 const LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout";
 const isOidc = process.env.SSO_WAY === "oidc";
-const audience = isOidc ? "app" : APP;
+const audience = isOidc ? "app" : ORIGIN;
 
 const { privateKey, publicKey } = await generateKeyPair("RS256");
 const jwks = { keys: [{ ...(await exportJWK(publicKey)), kid: "1", alg: "RS256", use: "sig" }] };

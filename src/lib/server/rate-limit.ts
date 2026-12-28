@@ -3,6 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { getIP } from "better-auth/api";
 import { getSessionCookie } from "better-auth/cookies";
+import { COOKIE_PREFIX } from "@/config/base-path";
 import { env } from "@/config/env";
 import { prisma } from "./prisma";
 
@@ -29,10 +30,6 @@ export const RATE_LIMITS = {
   "web-vital": { max: 120, seconds: MINUTE },
   /** Saving a device for push notifications, and test messages to it. */
   push: { max: 20, seconds: 15 * MINUTE },
-  // samples:start
-  /** Answers to the public survey from one address. */
-  survey: { max: 5, seconds: 15 * MINUTE },
-  // samples:end
   api: { max: 300, seconds: MINUTE },
 } as const;
 
@@ -118,7 +115,7 @@ export async function checkAuthRateLimit(
   if (path === "/sign-up/email") checks.push(["signup", address]);
   if (path === "/send-verification-email") checks.push(["resend-email", address]);
   if (ASKS_PASSWORD.has(path)) {
-    checks.push(["own-password", (headers && getSessionCookie(headers)) || address]);
+    checks.push(["own-password", (headers && getSessionCookie(headers, { cookiePrefix: COOKIE_PREFIX })) || address]);
   }
   if (path === "/request-password-reset") checks.push(["forgot-password", address]);
 

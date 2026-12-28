@@ -5,6 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 import { toast } from "sonner";
 import { explainError } from "@/lib/browser-errors";
 import type { ActionResult } from "@/lib/forms";
+import { runAction } from "@/lib/password-proof";
 import { Button } from "./button";
 import { Modal, ModalActions } from "./modal";
 
@@ -40,7 +41,7 @@ export function ConfirmDialog({
   const handleConfirm = async () => {
     setIsLoading(true);
     try {
-      const result = await onConfirm();
+      const result = await runAction(onConfirm);
       if (result?.error) toast.error(result.error);
       else onOpenChange(false);
     } catch (error) {

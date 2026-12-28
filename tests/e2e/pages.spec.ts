@@ -8,30 +8,25 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { BASE_PATH } from "@/config/base-path";
 import { dashboardNav } from "@/config/nav";
 import { submitSignup } from "./auth-helpers";
 import { deleteUser, inviteToNewTenant, makeSuperAdmin, markUserEmailVerified } from "./prepare-user";
 
 const EMAIL = `e2e-pages-${Date.now()}@example.com`;
-const PUBLIC = ["/home", "/home/userguide", "/login", "/signup", "/forgot-password", "/reset-password"];
-const MENU = dashboardNav.flatMap(({ items }) => items.map(({ href }) => href)).filter((href) => href.startsWith("/dashboard"));
+const PUBLIC = ["/login", "/signup", "/forgot-password", "/reset-password"];
+const MENU = dashboardNav
+  .flatMap(({ items }) => items.map(({ href }): string => href))
+  // Closed while there is one tenant, which is how portslash starts.
+  .filter((href) => href.startsWith("/dashboard") && href !== "/dashboard/platform/tenants");
 /** Where the keyboard is followed from stop to stop: a list, a form, settings. */
 const KEYBOARD = ["/dashboard/platform/users", "/dashboard/tenant", "/dashboard/settings"];
-
-// samples:start
-// The sample dashboard stands in front of the real one.
-MENU.push("/dashboard?view=real");
-// samples:end
 
 const only = process.env.PAGES?.split(",");
 const chosen = (paths: string[]) => paths.filter((path) => !only || only.includes(path));
 
 /** Show what a title looks like, next to their own. */
-const HAS_EXAMPLE_TITLES: string[] = [
-  // samples:start
-  "/dashboard/samples/headers",
-  // samples:end
-];
+const HAS_EXAMPLE_TITLES: string[] = [];
 
 /** As in src/components/layout/Page.tsx. */
 const LARGEST = { regular: 1152, narrow: 768, full: Infinity };
@@ -68,7 +63,7 @@ async function takePictures(page: Page, path: string) {
 /** Opens a page on a large screen, and makes that smaller without loading it again. */
 async function checkPage(page: Page, path: string, checkLarge?: () => Promise<void>) {
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await page.goto(path);
+  await page.goto(BASE_PATH + path);
   await expect(page.locator("h1").first(), `${path}: has a title`).toBeVisible({ timeout: 60_000 });
   // Lists and charts come after the page.
   await page.waitForLoadState("networkidle");
@@ -147,8 +142,7 @@ test("every page is tidy, and everyone can use it", async ({ page }) => {
   await inviteToNewTenant(EMAIL, "E2E Pages");
   await submitSignup(page, EMAIL, "password123");
   await markUserEmailVerified(EMAIL);
-  await page.goto("/welcome");
-  await page.getByRole("button", { name: "Accept" }).click();
+  await page.goto("/portslash/dashboard");
   await expect(page).toHaveURL(/\/dashboard$/);
   await makeSuperAdmin(EMAIL);
 

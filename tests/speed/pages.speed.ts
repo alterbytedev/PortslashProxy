@@ -13,18 +13,10 @@ import { makeReport } from "./report";
 /** A row of fill.sql for each address with a part that differs. */
 const EXAMPLES: Record<string, string> = {
   "/dashboard/platform/errors/[id]": "/dashboard/platform/errors/e1",
-  // samples:start
-  "/dashboard/samples/projects/[id]": "/dashboard/samples/projects/p5",
-  "/survey/[tenant]": "/survey/t0",
-  // samples:end
 };
 
 const toRoute = (file: string) => file.replaceAll("\\", "/").replace(/^src\/app/, "").replace(/\/(page\.tsx|route\.ts)$/, "") || "/";
 const pages = globSync("src/app/**/page.tsx").map(toRoute).sort();
-// samples:start
-// The sample dashboard stands in front of the real one.
-pages.push("/dashboard?view=real");
-// samples:end
 const lists = globSync("src/app/api/**/route.ts")
   .filter((file) => {
     const source = readFileSync(file, "utf8");

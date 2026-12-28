@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE_PATH } from "@/config/base-path";
 import { useEffect, useState } from "react";
 import { SettingsBody, SettingsSection } from "@/components/layout/SettingsSection";
 import { Button, Callout } from "@/components/ui";
@@ -40,7 +41,7 @@ async function readState(): Promise<State> {
 /** Asks for permission, so only after a press. */
 async function turnOn(publicKey: string): Promise<ActionResult> {
   if ((await Notification.requestPermission()) !== "granted") return { success: true };
-  await navigator.serviceWorker.register("/sw.js");
+  await navigator.serviceWorker.register(`${BASE_PATH}/sw.js`);
   const registration = await navigator.serviceWorker.ready;
   // One made with other keys, before they were changed, cannot be used again.
   await (await registration.pushManager.getSubscription())?.unsubscribe();

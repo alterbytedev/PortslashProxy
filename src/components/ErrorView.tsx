@@ -4,6 +4,7 @@ import { startTransition, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InlineCode } from "@/components/ui/code";
 import { CopyButton } from "@/components/ui/copy-button";
+import { BASE_PATH } from "@/config/base-path";
 import { reportBrowserError } from "@/lib/browser-errors";
 
 export interface ErrorViewProps {
@@ -41,7 +42,7 @@ export function ErrorView({ error, retry, home }: ErrorViewProps) {
         <div className="flex gap-2">
           <Button onClick={retry}>Try again</Button>
           {/* A full page load also clears whatever broke. */}
-          <Button variant="outline" onClick={() => window.location.assign(home)}>
+          <Button variant="outline" onClick={() => window.location.assign(BASE_PATH + home)}>
             Go back
           </Button>
         </div>

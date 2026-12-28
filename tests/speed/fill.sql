@@ -71,13 +71,4 @@ SELECT 'pay' || n, CASE WHEN n % 4 = 0 THEN 't0' ELSE 't' || (n % 2000 + 1) END,
        CASE WHEN n % 4 = 0 THEN 't0' ELSE 't' || (n % 2000 + 1) END || '.' || n, CASE WHEN n <= 400 THEN 'sub' || n END, now() - n * interval '10 minutes', now()
 FROM generate_series(1, 40000) n;
 
--- samples:start
-INSERT INTO "SurveyResponse" (id, "tenantId", satisfaction, recommend, favorites, "createdAt")
-SELECT 'sr' || n, CASE WHEN n % 10 = 0 THEN 't0' ELSE 't' || (n % 2000 + 1) END, n % 5 + 1, (ARRAY['yes', 'maybe', 'no'])[n % 3 + 1], '{}', now() - n * interval '10 minutes'
-FROM generate_series(1, 50000) n;
-INSERT INTO "Project" (id, "tenantId", name, status, "ownerId", "createdAt", "updatedAt")
-SELECT 'p' || n, 't' || (n % 5), 'Project ' || n, (ARRAY['planned', 'active', 'done'])[n % 3 + 1], 'u' || (n % 300 + 1), now() - n * interval '5 minutes', now()
-FROM generate_series(1, 50000) n;
--- samples:end
-
 ANALYZE;

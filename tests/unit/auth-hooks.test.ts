@@ -16,7 +16,7 @@ import { auth } from "@/lib/server/better-auth";
 
 function call(path: string, extra: object = {}) {
   return auth.handler(
-    new Request(`http://localhost:3000/api/auth${path}`, {
+    new Request(`http://localhost:3000/portslash/api/auth${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: "http://localhost:3000" },
       // Too short on purpose: an allowed sign-up stops before the database.

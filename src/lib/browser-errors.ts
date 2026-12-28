@@ -1,3 +1,4 @@
+import { BASE_PATH } from "@/config/base-path";
 import type { Breadcrumb } from "./error-report";
 
 const MAX_BREADCRUMBS = 15;
@@ -62,7 +63,7 @@ export function reportBrowserError(error: unknown): string | undefined {
     breadcrumbs,
   });
   // keepalive: also arrives when the person leaves the page.
-  fetch("/api/errors", {
+  fetch(`${BASE_PATH}/api/errors`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body,

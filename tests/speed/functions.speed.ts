@@ -132,7 +132,6 @@ const CALLS: Record<string, ReturnType<typeof read>> = {
   "tenant.declineInvite": change((n) => [`i${n + 50}`, `new${n + 50}@example.com`]),
   // Totals and a search, for super admins. The last super admin is looked for among everyone.
   "user.listUserPage": read(() => [{ ...list, sort: "createdAt", search: "person1" }], { scans: ["User"] }),
-  "user.getUserOverview": read(() => [], { queries: 10, scans: ["User", "Tenant", "TenantMember"] }),
   "user.addUser": change((n) => [`added${n}@example.com`]),
   "user.findUser": read(() => ["u1"]),
   "user.setSuperAdmin": change((n) => [`u${n + 1}`, true], { scans: ["User"] }),
@@ -144,18 +143,6 @@ const CALLS: Record<string, ReturnType<typeof read>> = {
   "payment.cancelSubscription": change((n) => ["t0", `pay${4 * (n + 1)}`]),
   "payment.receiveXendit": change((n) => ["token", { external_id: `t0.${12 * (n + 200)}`, status: "PAID" }]),
   "payment.listPayments": read(() => ["t0"]),
-  // samples:start
-  "project.listProjectPage": read(() => ["t0", { ...list, sort: "createdAt", search: "project 1" }]),
-  "project.getProject": read(() => ["t0", "p5"]),
-  "project.createProject": change(() => [context, { name: "New", status: "planned", ownerId: "u1" }]),
-  "project.updateProject": change(() => [context, "p5", { name: "Other", status: "active", ownerId: "u2" }]),
-  "project.deleteProject": change((n) => [context, `p${5 * (n + 10)}`]),
-  "survey.getPublicTenant": read(() => ["t0"]),
-  "survey.saveSurveyResponse": change(() => ["t0", { name: "", email: "", satisfaction: 4, recommend: "yes", favorites: [], comment: "" }]),
-  "survey.surveyChannel": read(() => ["t0"]),
-  "survey.getSurveySummary": read(() => ["t0"]),
-  "survey.listSurveyResponses": read(() => ["t0"]),
-  // samples:end
 };
 
 /** These take the transaction they are part of. */

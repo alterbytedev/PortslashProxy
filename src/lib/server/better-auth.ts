@@ -13,6 +13,7 @@ import { ownAccount } from "./own-account";
 import { hashPassword, verifyPassword } from "./password";
 import { prisma } from "./prisma";
 import { checkAuthRateLimit } from "./rate-limit";
+import { COOKIE_PREFIX } from "@/config/base-path";
 import { env } from "@/config/env";
 import { sso } from "@/config/sso";
 import { siteConfig } from "@/config/site";
@@ -60,7 +61,7 @@ const QUIET_EMAIL_PASSWORD_SIGN_IN_ERRORS = new Set([
 
 export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
-  baseURL: env.BETTER_AUTH_URL,
+  baseURL: `${env.BETTER_AUTH_URL}/api/auth`,
   trustedOrigins: siblingLoopbackOrigin ? [siblingLoopbackOrigin] : [],
   logger: {
     level: "warn",
@@ -99,7 +100,7 @@ export const auth = betterAuth({
     // nextCookies has to be the last one.
     nextCookies(),
   ],
-  advanced: { backgroundTasks: { handler: sendInBackground } },
+  advanced: { cookiePrefix: COOKIE_PREFIX, backgroundTasks: { handler: sendInBackground } },
   hooks: {
     // Here and not in the forms, because /api/auth can be called without them.
     before: createAuthMiddleware(async (ctx) => {

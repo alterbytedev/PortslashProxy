@@ -29,6 +29,11 @@ export const SECURITY_ACTIONS = {
   "user.reset-link": "Sent a reset link",
   "super-admin.given": "Made someone a super admin",
   "super-admin.removed": "Removed a super admin",
+  "route.added": "Added a route",
+  "route.changed": "Changed a route",
+  "route.on": "Turned on a route",
+  "route.off": "Turned off a route",
+  "route.removed": "Removed a route",
   "site.changed": "Changed the site settings",
   "roles.changed": "Changed what roles can do",
 } as const;

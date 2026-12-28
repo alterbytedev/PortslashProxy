@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 import { PATH_HEADER } from "@/config/auth-paths";
+import { COOKIE_PREFIX } from "@/config/base-path";
 import { env } from "@/config/env";
+
+const OWN_ORIGIN = new URL(env.APP_URL).origin;
 
 /** Only our own address may read answers from another tab or site. Others get no header, so the browser refuses. */
 function addCors(request: NextRequest, response: NextResponse): NextResponse {
   response.headers.append("Vary", "Origin");
-  if (request.headers.get("origin") === env.APP_URL) {
-    response.headers.set("Access-Control-Allow-Origin", env.APP_URL);
+  if (request.headers.get("origin") === OWN_ORIGIN) {
+    response.headers.set("Access-Control-Allow-Origin", OWN_ORIGIN);
     response.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     response.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
     response.headers.set("Access-Control-Allow-Credentials", "true");
@@ -27,8 +30,10 @@ export function middleware(request: NextRequest) {
 
   if (isProtectedRoute) {
     // Over https the cookie name starts with "__Secure-". This helper knows both.
-    if (!getSessionCookie(request)) {
-      const loginUrl = new URL("/login", request.url);
+    if (!getSessionCookie(request, { cookiePrefix: COOKIE_PREFIX })) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = "/login";
+      loginUrl.search = "";
       loginUrl.searchParams.set("callbackUrl", `${pathname}${request.nextUrl.search}`);
       return NextResponse.redirect(loginUrl);
     }

@@ -119,7 +119,9 @@ def write_config(state: dict, passwords: str) -> str:
         'set $portslash_user "";\nset $portslash_prefix "";\nset $portslash_authorization $http_authorization;',
         "proxy_http_version 1.1;\nproxy_buffering off;\n"
         # Else an app could ask for a service worker outside its own folder.
-        "proxy_hide_header Service-Worker-Allowed;\n" + HEADERS + "\n"
+        "proxy_hide_header Service-Worker-Allowed;\n"
+        # The dashboard cuts the tie with windows of others. With the same header, an app would stay connected to it.
+        "proxy_hide_header Cross-Origin-Opener-Policy;\n" + HEADERS + "\n"
         "proxy_set_header Cookie $portslash_cookie;\nproxy_set_header Authorization $portslash_authorization;\n"
         "proxy_set_header X-Forwarded-Prefix $portslash_prefix;\nproxy_set_header X-Portslash-User $portslash_user;\n"
         "error_page 502 504 = @portslash_app_down;",

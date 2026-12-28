@@ -15,15 +15,16 @@ import { SSO_PROVIDER } from "@/lib/server/services/sso.service";
  */
 export const GET = withRateLimit(async (request: NextRequest) => {
   const to = getPathAfterLogin(request.nextUrl.searchParams.get("to") ?? undefined);
-  const go = (path: string) => NextResponse.redirect(new URL(path, env.APP_URL), { headers: { "Cache-Control": "no-store" } });
+  const send = (address: string) => NextResponse.redirect(address, { headers: { "Cache-Control": "no-store" } });
+  const go = (path: string) => send(env.APP_URL + path);
   if (await getAuthUser()) return go(to);
   if (!sso) return go(`/login?${new URLSearchParams({ callbackUrl: to })}`);
   try {
     const { url } = await auth.api.signInSocial({
-      body: { provider: SSO_PROVIDER, callbackURL: to, errorCallbackURL: "/login" },
+      body: { provider: SSO_PROVIDER, callbackURL: env.APP_URL + to, errorCallbackURL: `${env.APP_URL}/login` },
       headers: await headers(),
     });
-    return go(url!);
+    return send(url!);
   } catch (error) {
     // The other website is down, or its settings changed.
     await reportError(error, "sso");

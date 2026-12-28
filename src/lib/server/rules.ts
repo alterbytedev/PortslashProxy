@@ -6,7 +6,12 @@ import { prisma } from "./prisma";
 export type Tx = Prisma.TransactionClient;
 
 /** A change that a rule forbids. The message is for the user: `showRules` turns it into the answer of an action. */
-export class RuleError extends Error {}
+export class RuleError extends Error {
+  /** `field`: the name of the form field it is about. */
+  constructor(message: string, readonly field?: string) {
+    super(message);
+  }
+}
 
 /** Prisma reports a conflict during a query as P2034, and one at the end as a driver error. */
 function isWriteConflict(error: unknown): boolean {

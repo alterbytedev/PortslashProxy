@@ -39,17 +39,10 @@ show English text until they are moved to the dictionary.
 
 ## Search engines and install
 
-- `src/app/robots.ts` lets search engines in on `/` and keeps `/dashboard`, `/api`, `/sso`, `/survey`, the
-  sign-in pages and the account links out. A page with private answers also sets `robots: { index: false }` in its own metadata.
-- `src/app/sitemap.ts` lists the public pages. Add a page to its list when it should be found.
+- `src/app/robots.ts` keeps everything out of search engines: this is a tool, not a website.
 - Full addresses come from `APP_URL`, read when the page is asked for, not at build time.
 - `src/app/manifest.ts` makes the site installable (name, colours, icons in `public/icons`).
   Another brand: replace those PNG files and `src/app/apple-icon.png` too; `maskable` keeps the mark away from the edge.
   There is no offline cache yet; a service worker is a separate change.
 
 ## Samples
-
-<!-- samples:start -->
-The customer survey in `src/app/survey` (public) and `src/app/dashboard/samples/survey` (its answers for the
-team) is the example of a public form. `npm run samples:remove` removes both; the rules above stay.
-<!-- samples:end -->

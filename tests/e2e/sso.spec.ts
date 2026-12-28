@@ -24,12 +24,8 @@ test("people come from the other website without signing in again", async ({ pag
   await test.step("one click, and there", async () => {
     await signInThere(EMAIL);
     await openApp();
-    // A new person first says yes to the invitation, as always.
-    await page.waitForURL(/\/welcome$/);
-    await page.waitForLoadState("networkidle");
-    await page.getByRole("button", { name: "Accept" }).click();
     // The development server builds each page the first time.
-    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
+    await expect(page).toHaveURL(/\/dashboard\/settings$/, { timeout: 60_000 });
     await page.goto(OTHER);
     await openApp();
     await expect(page).toHaveURL(/\/dashboard\/settings$/, { timeout: 60_000 });
@@ -40,13 +36,13 @@ test("people come from the other website without signing in again", async ({ pag
     await page.goto(OTHER);
     await page.getByRole("link", { name: "Sign out" }).click();
     await expect(page.getByText("Signed out")).toBeVisible();
-    await page.goto("/dashboard");
+    await page.goto("/portslash/dashboard");
     await expect(page).toHaveURL(/\/login/);
   });
 
   await test.step("the button on the sign-in page, and back to the page that was asked for", async () => {
     await signInThere(EMAIL);
-    await page.goto("/dashboard/settings");
+    await page.goto("/portslash/dashboard/settings");
     await page.getByRole("link", { name: "Continue with Other website" }).click();
     await expect(page).toHaveURL(/\/dashboard\/settings$/);
   });
@@ -63,9 +59,9 @@ test("people come from the other website without signing in again", async ({ pag
     await openApp();
     await expect(page).toHaveURL(/\/dashboard\/settings$/);
     expect(stolen).not.toBe("");
-    const start = new URL((await stranger.get("/sso")).headers().location);
-    const back = await stranger.get(`/api/auth/callback/sso?${new URLSearchParams({ code: stolen, state: start.searchParams.get("state")! })}`);
-    expect(back.headers().location).toMatch(/^\/login\?error=/);
+    const start = new URL((await stranger.get("/portslash/sso")).headers().location);
+    const back = await stranger.get(`/portslash/api/auth/callback/sso?${new URLSearchParams({ code: stolen, state: start.searchParams.get("state")! })}`);
+    expect(back.headers().location).toMatch(/\/portslash\/login\?error=/);
     await stranger.dispose();
   });
 

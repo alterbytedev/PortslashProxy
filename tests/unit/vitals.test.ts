@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { vitalSchema, vitalsSchema } from "@/lib/vitals";
 
 describe("page speed reports", () => {
-  const good = { name: "LCP", value: 1234.5, rating: "good", path: "/home" };
+  const good = { name: "LCP", value: 1234.5, rating: "good", path: "/dashboard" };
 
   it("accepts a measurement of a page", () => {
     expect(vitalSchema.safeParse(good).success).toBe(true);

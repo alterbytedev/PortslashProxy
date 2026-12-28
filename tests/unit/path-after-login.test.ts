@@ -4,6 +4,7 @@ import { getPathAfterLogin } from "@/config/auth-paths";
 it("goes back to the page that asked to sign in", () => {
   expect(getPathAfterLogin("/dashboard/settings?tab=a")).toBe("/dashboard/settings?tab=a");
   expect(getPathAfterLogin("/dashboard")).toBe("/dashboard");
+  expect(getPathAfterLogin("/open/shop/a?b=1")).toBe("/open/shop/a?b=1");
 });
 
 it.each([

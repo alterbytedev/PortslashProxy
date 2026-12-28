@@ -16,7 +16,7 @@ step() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 stop() { printf '\n\033[1;31mStopped: %s\033[0m\n' "$*" >&2; exit 1; }
 has() { command -v "$1" > /dev/null; }
 as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi; }
-is_up() { curl -sf -o /dev/null -m 60 "$URL/api/health"; }
+is_up() { curl -sf -o /dev/null -m 60 "$URL/portslash/api/health"; }
 is_running() { screen -ls 2> /dev/null | grep -q "\.${SESSION}[[:space:]]"; }
 is_busy() { ss -ltnH "sport = :$1" | grep -q .; }
 # The user may not be in the group "docker" yet, right after installing it.

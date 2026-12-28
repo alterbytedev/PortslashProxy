@@ -9,7 +9,7 @@ owner: ""
 
 # portslash
 
-What this product is and must do. Phase 1 is built, see §10. Changes between drafts are in §16.
+What this product is and must do. Phase 1 is built and phase 2 is under way, see §10 and §15. Changes between drafts are in §16.
 
 ## 1. Summary
 
@@ -178,7 +178,7 @@ Dashboard ──(unix socket, JSON)──► portslash-ctl (root)
 
 It uses the dashboard session itself, which works because everything is on one address.
 
-**Tested** with a real Nginx and a stand-in dashboard, in `services/proxy/test_proxy.py`. Not yet tested: the real dashboard.
+**Tested** with a real Nginx and a stand-in dashboard, in `services/proxy/test_proxy.py`, and by hand with the real dashboard.
 
 | Test | Result |
 | --- | --- |
@@ -196,7 +196,7 @@ It uses the dashboard session itself, which works because everything is on one a
 
 | Risk | Answer |
 | --- | --- |
-| **A proxied app misuses the admin's session.** Apps and dashboard share one address, so JavaScript of any app can send requests to `/portslash` as the signed-in admin. | The first change in a dashboard tab asks for the **password or passkey** again. The proof stays in the memory of that tab, not in a cookie, so an app cannot use it. The dashboard also refuses to be framed or controlled by another page. |
+| **A proxied app misuses the admin's session.** Apps and dashboard share one address, so JavaScript of any app can send requests to `/portslash` as the signed-in admin. | The first change in a dashboard tab asks for the **password** again (not a passkey: an app could register one of its own). The proof stays in the memory of that tab, not in a cookie, so an app cannot use it. The dashboard also refuses to be framed or controlled by another page. |
 | **An app takes over dashboard pages with a service worker** | Nginx only lets an app register one for its own `/name/`, and never for a route on `/`. |
 | **An app steals a session** | portslash cookies are removed before a request reaches the backend. |
 | **Apps are not isolated from each other.** All `/name/` routes share one address in the browser. | A limit of slash routes, stated in the README: **only add apps you trust**. An app could still read what the dashboard shows, and see other apps as the visitor. A subdomain per route (phase 3) solves it. |
@@ -289,7 +289,7 @@ The core is Python without packages: it is on every Debian and Ubuntu, and check
 
 ## 15. Next step
 
-Phase 2: the dashboard under `/portslash`, without Home and samples.
+Rest of phase 2: menu of three entries, Settings, `/portslash/setup`, `setup.sh`. Done: the dashboard under `/portslash` without Home and samples, Routes, sign-in for apps, the password before changes.
 
 ## 16. Changes between drafts
 

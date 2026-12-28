@@ -47,19 +47,6 @@ const ACTIONS: { name: string; path: string; prepare?: (page: Page) => Promise<v
       await page.keyboard.press("Escape");
     },
   },
-  // samples:start
-  {
-    name: "Write in an article",
-    path: "/dashboard/samples/article",
-    prepare: (page) => page.getByRole("textbox", { name: "Text", exact: true }).click(),
-    act: (page) => page.keyboard.type("Some more words", { delay: 40 }),
-  },
-  {
-    name: "Tick all rows of a table",
-    path: "/dashboard/samples/tables",
-    act: (page) => page.getByRole("checkbox", { name: "Select all rows on this page" }).first().click(),
-  },
-  // samples:end
 ];
 
 let app: Awaited<ReturnType<typeof startApp>>;

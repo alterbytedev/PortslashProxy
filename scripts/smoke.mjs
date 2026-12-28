@@ -4,6 +4,9 @@
  */
 import { pathToFileURL } from "node:url";
 
+/** The same as in src/config/base-path.ts */
+const BASE_PATH = "/portslash";
+
 /** Each check says what it wants to see, and gives what it saw when that is something else. */
 export const CHECKS = [
   ["The app answers", "/api/health", {}, (r) => r.status === 200 || r.status],
@@ -38,7 +41,7 @@ export async function smoke(address, request = fetch) {
   for (const [name, path, options, check] of CHECKS) {
     let seen;
     try {
-      seen = check(await request(new URL(path, address), { ...options, redirect: "manual", signal: AbortSignal.timeout(30_000) }));
+      seen = check(await request(new URL(BASE_PATH + path, address), { ...options, redirect: "manual", signal: AbortSignal.timeout(30_000) }));
     } catch (error) {
       seen = error instanceof Error ? error.message : String(error);
     }

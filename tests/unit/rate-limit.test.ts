@@ -87,7 +87,7 @@ describe("checkAuthRateLimit", () => {
 
   it("stops guessing the current password in one session", async () => {
     const guess = (session: string) =>
-      checkAuthRateLimit("/change-password", new Headers({ cookie: `better-auth.session_token=${session}` }), undefined);
+      checkAuthRateLimit("/change-password", new Headers({ cookie: `portslash.session_token=${session}` }), undefined);
     for (let i = 0; i < RATE_LIMITS["own-password"].max; i += 1) expect((await guess("a.b")).error).toBeUndefined();
     expect((await guess("a.b")).error).toContain("Too many attempts");
     expect((await guess("c.d")).error).toBeUndefined();

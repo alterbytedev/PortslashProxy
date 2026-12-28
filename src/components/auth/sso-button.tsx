@@ -1,4 +1,5 @@
 import { SSO_PATH } from "@/config/auth-paths";
+import { BASE_PATH } from "@/config/base-path";
 import { buttonVariants } from "@/lib/button-variants";
 import { cn } from "@/lib/utils";
 
@@ -6,7 +7,7 @@ import { cn } from "@/lib/utils";
 export function SsoButton({ name, callbackUrl }: { name: string; callbackUrl?: string }) {
   const query = callbackUrl ? `?${new URLSearchParams({ to: callbackUrl })}` : "";
   return (
-    <a href={`${SSO_PATH}${query}`} className={cn(buttonVariants({ variant: "outline" }), "mb-4 w-full")}>
+    <a href={`${BASE_PATH}${SSO_PATH}${query}`} className={cn(buttonVariants({ variant: "outline" }), "mb-4 w-full")}>
       Continue with {name}
     </a>
   );

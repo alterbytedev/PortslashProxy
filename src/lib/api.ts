@@ -1,6 +1,8 @@
+import { BASE_PATH } from "@/config/base-path";
 import type { ApiResponse } from "./api-types";
 
 /**
+ * `url` is an address such as `/api/tasks`. Next.js adds the base path to links, not to `fetch`.
  * Typed fetch helper with JSON parsing and error extraction.
  * Expects API to return { data } on success or { error } on failure.
  */
@@ -8,7 +10,7 @@ export async function apiFetch<T>(
   url: string,
   options?: RequestInit
 ): Promise<T> {
-  const res = await fetch(url, {
+  const res = await fetch(BASE_PATH + url, {
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -33,7 +35,7 @@ export async function apiFetchList<T>(
   url: string,
   options?: RequestInit
 ): Promise<{ data: T[]; total: number }> {
-  const res = await fetch(url, options);
+  const res = await fetch(BASE_PATH + url, options);
 
   const json = (await res.json().catch(() => ({}))) as
     | { data: T[]; total: number }

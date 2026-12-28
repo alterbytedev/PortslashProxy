@@ -56,7 +56,7 @@ afterEach(() => {
 describe("nav helpers", () => {
   it("finds the most specific current page", () => {
     const current = (path: string) => getCurrentNav(dashboardNav, path);
-    expect(current("/dashboard")?.item.label).toBe("Overview");
+    expect(current("/dashboard")?.item.label).toBe("Routes");
     expect(current("/dashboard/platform/users")?.item.label).toBe("Users");
     expect(current("/dashboard/platform/roles/x")).toMatchObject({
       section: "Platform",
@@ -71,7 +71,7 @@ describe("nav helpers", () => {
         ...section.items.map((item) => item.label),
       ]);
 
-    expect(labels([])).toEqual(["Account", "Public site"]);
+    expect(labels([])).toEqual([]);
     expect(labels(["platform:users"])).toContain("Users");
     expect(labels(["platform:users"])).not.toContain("Roles");
     expect(labels(PERMISSIONS)).toContain("Roles");
@@ -87,37 +87,6 @@ describe("SidebarNav", () => {
     expect(current[0].textContent).toBe("Users");
   });
 });
-
-// samples:start
-describe("SidebarNav with a group", () => {
-  const toggle = () => container.querySelector("button[aria-expanded]");
-  const link = () => container.querySelector('a[href="/dashboard/samples/buttons"]');
-
-  it("keeps the group closed until it is clicked", () => {
-    render(<SidebarNav userPermissions={PERMISSIONS} />);
-    expect(toggle()?.textContent).toBe("Samples");
-    expect(link()).toBeNull();
-
-    click(toggle());
-    expect(toggle()?.getAttribute("aria-expanded")).toBe("true");
-    expect(link()).not.toBeNull();
-  });
-
-  it("is open on one of its own pages, and can be closed", () => {
-    state.pathname = "/dashboard/samples/buttons";
-    render(<SidebarNav userPermissions={PERMISSIONS} />);
-    expect(link()?.getAttribute("aria-current")).toBe("page");
-
-    click(toggle());
-    expect(link()).toBeNull();
-  });
-
-  it("has no entry for someone who may open none of its pages", () => {
-    render(<SidebarNav userPermissions={[]} />);
-    expect(toggle()).toBeNull();
-  });
-});
-// samples:end
 
 describe("MobileMenu", () => {
   it("opens from the button and closes when a link is tapped", () => {

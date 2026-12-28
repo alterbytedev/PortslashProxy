@@ -18,10 +18,8 @@ git push -u origin main
 | What | Where |
 | --- | --- |
 | Name and description | `src/config/site.ts`, `name` in `package.json` |
-| Text of the homepage | `src/config/home.ts`, `src/config/home-features.ts` |
 | Colours and logo | [The design system](../ai/design-system.md) |
 | Menu and permissions | `src/config/nav.ts` |
-| The samples | `npm run samples:remove`, see [Samples](./samples.md). Do it early: less to read and to test | <!-- samples:start, samples:end -->
 
 Then `npm run check`, and commit.
 

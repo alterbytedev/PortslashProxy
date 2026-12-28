@@ -98,7 +98,7 @@ const FUNCTIONS: Record<string, (size: number) => () => unknown> = {
 const SMALL = [
   "apiFetch", "apiFetchList", "uploadFile", "downloadCsv", "explainError", "addBreadcrumb", "reportBrowserError", "buildErrorReport",
   "toDay", "addDays", "addMonths", "getWeeks", "formatDate", "formatDateTime", "formatAgo", "daysFromNow", "formatBytes",
-  "getFileKind", "isAccepted", "fieldError", "ownPath", "getTenantWords", "cn",
+  "getFileKind", "isAccepted", "fieldError", "ownPath", "getTenantWords", "cn", "connectPrompt", "runAction",
   // At most 200 letters, or there is no code that large.
   "createQr",
 ];

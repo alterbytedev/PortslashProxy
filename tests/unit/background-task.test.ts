@@ -185,7 +185,7 @@ describe("work of another system", () => {
     const run = await start("outside", {});
     await finishWork();
     const { callback } = started.mock.calls[0][0] as { callback: { url: string; token: string } };
-    expect(callback.url).toBe("http://localhost:3000/api/tasks/task0/callback");
+    expect(callback.url).toBe("http://localhost:3000/portslash/api/tasks/task0/callback");
 
     const other = service.getCallbackToken({ id: "task1", runId: run.runId });
     for (const wrong of ["", "x", other, callback.token.slice(1)]) {

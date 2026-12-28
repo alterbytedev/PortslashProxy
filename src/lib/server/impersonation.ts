@@ -4,7 +4,6 @@ import type { GenericEndpointContext } from "better-auth";
 import { APIError, createAuthEndpoint, createAuthMiddleware, getSessionFromCtx, sessionMiddleware } from "better-auth/api";
 import { deleteSessionCookie, setSessionCookie } from "better-auth/cookies";
 import { z } from "zod";
-import { needsSecondStep } from "./second-step";
 
 /**
  * The way back: holds the session of the super admin. Signed, and not readable by scripts. That a session is one to look
@@ -51,9 +50,8 @@ export const impersonation = () => ({
       "/impersonation/start",
       { method: "POST", body: z.object({ userId: z.string().min(1) }), use: [sessionMiddleware] },
       async (ctx) => {
-        const me = ctx.context.session.user as { id: string; superAdmin?: boolean | null; twoFactorEnabled?: boolean | null };
+        const me = ctx.context.session.user as { id: string; superAdmin?: boolean | null };
         if (me.superAdmin !== true) throw new APIError("FORBIDDEN", { message: "Only a super admin can do this." });
-        if (needsSecondStep(me)) throw new APIError("FORBIDDEN", { message: "Turn on the second step for your account first." });
         if (ctx.body.userId === me.id) throw new APIError("BAD_REQUEST", { message: "That is you already." });
         const target = await ctx.context.internalAdapter.findUserById(ctx.body.userId);
         if (!target) throw new APIError("NOT_FOUND", { message: "That person does not exist." });

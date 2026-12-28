@@ -8,6 +8,8 @@ export type ActionResult<T = unknown> = {
   success?: boolean;
   error?: string;
   fieldErrors?: FieldErrors;
+  /** The change was not made: `runAction` asks for the password and tries again. */
+  needsPassword?: boolean;
   data?: T;
 } | void;
 

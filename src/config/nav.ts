@@ -4,17 +4,13 @@ import {
   ShieldCheck,
   Building,
   Building2,
-  Globe,
   KeyRound,
-  LayoutDashboard,
+  Route,
   SlidersHorizontal,
   UserRound,
   Users,
 } from "lucide-react";
 import type { TenantRole } from "@/lib/rbac/roles";
-// samples:start
-import { samplesNav } from "@/app/dashboard/samples/nav";
-// samples:end
 
 export interface NavItem {
   href: string;
@@ -51,8 +47,8 @@ const sections = [
     items: [
       {
         href: "/dashboard",
-        label: "Overview",
-        icon: LayoutDashboard,
+        label: "Routes",
+        icon: Route,
         permission: "app:dashboard",
         from: "viewer",
       },
@@ -127,12 +123,8 @@ const sections = [
         from: "viewer",
         note: "Without it, people cannot change their password while signed in.",
       },
-      { href: "/home", label: "Public site", icon: Globe },
     ],
   },
-  // samples:start
-  ...samplesNav,
-  // samples:end
 ] as const satisfies readonly NavSection[];
 
 export const dashboardNav: readonly NavSection[] = sections;
@@ -163,7 +155,7 @@ export function getVisibleNav(
 }
 
 /**
- * The current page: the item with the longest matching href, so "Overview"
+ * The current page: the item with the longest matching href, so "Routes"
  * is not the current page on "/dashboard/platform/users".
  */
 export function getCurrentNav(

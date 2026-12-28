@@ -183,9 +183,6 @@ set -a; eval "$(grep -E '^(APP_URL|AUTOMATION_SECRET)=' ../../.env)"; set +a
 ```
 
 Start the app again, so it reads the new settings. `curl http://localhost:8000/health` answers `{"status":"ok"}`.
-<!-- samples:start -->
-Then open **Other systems** in the menu and press **Calculate**.
-<!-- samples:end -->
 Add your own calls, long work, going online and problems: [Other systems](./docs/guide/other-systems.md).
 
 ### Security audit
@@ -260,7 +257,7 @@ and ports 80 and 443 open.
 3. **Answer its questions:** domain, email of the first super admin, a password (empty: one is made), an
    existing database (empty: PostgreSQL is installed), mail server (empty: later), Nginx `y`, https `y`.
 4. **Done:** it prints the address and, when it made one, the password, shown only once.
-5. **Sign in** at `https://your-domain/login`, then [finish](#after-the-first-deployment).
+5. **Sign in** at `https://your-domain/portslash/login`, then [finish](#after-the-first-deployment).
 
 It also sets up the secret, the service that starts after a restart and a backup every night.
 
@@ -324,7 +321,7 @@ Payments, file uploads, single sign-on and push notifications are optional:
 | **Interface** | Tables, charts, forms, calendars, boards, file upload, PDF viewer, CSV import, signatures. For desktop and phone |
 | **Writing** | An editor that saves by itself. Paste text with pictures from a website or Google Docs |
 | **Other systems** | Call other systems and receive their messages safely. With a Python service to start from, and an API document at `/api/openapi.json` |
-| **Public pages** | A homepage, forms without sign-in, two languages, a sitemap, and installing as an app |
+| **Public pages** | Forms without sign-in, two languages, and installing as an app |
 | **Optional** | Email (SMTP) and file storage (Cloudflare R2) |
 
 Not included: SAML, working offline, and more than one other website for single sign-on.
@@ -390,20 +387,10 @@ The AI tells you which of these suit the change. Say "run it", or run it yoursel
 | `npm run e2e:smoke` | Sign-up, sign-in, access and one invitation, in a real browser | After a change to one of these. GitHub runs it anyway | 1.5 minutes |
 | `npm run test:e2e` | All browser tests | After an update of Next.js or another large package | 8 minutes |
 | `npx playwright test sso` | Single sign-on with another website | After a change to it | 35 seconds |
-| `npx playwright test example` | The homepage opens | To see whether browser tests work on your computer | 15 seconds |
 | `npm run test:coverage` | Which server code has no test | When you wonder what to test next | 1.5 minutes |
-| `npx playwright test editor`, `npx playwright test tasks`, `npx playwright test systems` <!-- samples:start --> | The samples for writing, background tasks and the Python service | After a change to one of these | 30 seconds, 2 minutes, 50 seconds <!-- samples:end --> |
 
 Times are from a small server with one processor core. Browser tests and speed need PostgreSQL on this
 computer. How to set them up, and what each test covers: [Testing](./docs/guide/testing.md).
-
-<!-- samples:start -->
-## Samples
-
-After signing in you see a finished sample dashboard. Open **All samples** in the menu for every component and
-finished example pages. When your product is ready, remove them all with
-`npm run samples:remove`. [More about samples](./docs/guide/samples.md)
-<!-- samples:end -->
 
 ## Documentation
 

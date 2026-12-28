@@ -21,10 +21,10 @@ This is all of way B. The examples below are the same thing in other languages.
    | `email_verified` | `true`, and only when that is really so |
    | `nonce` | `code_challenge` from the address |
 
-3. Send the browser to `https://your-app.com/api/auth/callback/sso?code=<the JWT>&state=<state>`.
+3. Send the browser to `https://your-app.com/portslash/api/auth/callback/sso?code=<the JWT>&state=<state>`.
 4. When someone signs out, send a JWT with `aud`, `iat`, `exp`, `sub` and
    `"events": {"http://schemas.openid.net/event/backchannel-logout": {}}`, from the server, as the form field `logout_token` to
-   `https://your-app.com/api/sso/logout`.
+   `https://your-app.com/portslash/api/sso/logout`.
 
 **Never** take the address of step 3 from `redirect_uri` in the request: a stranger could have the token sent
 to themselves. **Never** put the private key in the browser or in Git.
@@ -43,13 +43,13 @@ are signed in; the other app checks what we sign.
    key from the setting SSO_PRIVATE_KEY:
    aud "https://your-app.com", iat now, exp now + 60 seconds, sub the ID of the user as text, email, name,
    email_verified (true only if we confirmed the address), nonce = code_challenge.
-   Then redirect (302, Cache-Control: no-store) to https://your-app.com/api/auth/callback/sso with the query `code` = the JWT
+   Then redirect (302, Cache-Control: no-store) to https://your-app.com/portslash/api/auth/callback/sso with the query `code` = the JWT
    and `state` = state, both URL-encoded. Keep that address fixed; ignore redirect_uri from the request.
-2. On every sign-out, before or after the session ends, POST from the server to https://your-app.com/api/sso/logout,
+2. On every sign-out, before or after the session ends, POST from the server to https://your-app.com/portslash/api/sso/logout,
    form-encoded, with `logout_token` = a JWT signed the same way: aud, iat, exp as above, sub, and
    events = {"http://schemas.openid.net/event/backchannel-logout": {}}. No nonce. Time out after 3 seconds, log a failure, and
    never stop the sign-out because of it.
-3. A link "Open the app" to https://your-app.com/sso where users look for it.
+3. A link "Open the app" to https://your-app.com/portslash/sso where users look for it.
 
 Use a maintained JWT library, not your own signing. Do not log tokens or the key. Add SSO_PRIVATE_KEY to the example
 settings without a value. Write tests for: not signed in, a missing parameter, the claims, and sign-out while the other app is down.
@@ -64,8 +64,8 @@ Way A, without code. In your realm, under **Clients**, choose **Create client**:
 | --- | --- |
 | Client type, ID | OpenID Connect, `alterbyte` |
 | Client authentication | On |
-| Valid redirect URIs | `https://your-app.com/api/auth/callback/sso` |
-| Backchannel logout URL | `https://your-app.com/api/sso/logout` |
+| Valid redirect URIs | `https://your-app.com/portslash/api/auth/callback/sso` |
+| Backchannel logout URL | `https://your-app.com/portslash/api/sso/logout` |
 | Backchannel logout session required | On |
 
 The secret is under **Credentials**. `SSO_ISSUER` is `https://<keycloak>/realms/<realm>`. Turn on **Verify email** in the realm: who did not

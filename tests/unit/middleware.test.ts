@@ -26,7 +26,7 @@ describe("middleware", () => {
     expect(location.searchParams.get("callbackUrl")).toBe("/dashboard/settings?tab=a");
   });
 
-  it.each(["better-auth.session_token", "__Secure-better-auth.session_token"])(
+  it.each(["portslash.session_token", "__Secure-portslash.session_token"])(
     "lets a session through with the cookie %s",
     (name) => {
       expect(open(`${name}=abc.def`).headers.get("location")).toBeNull();

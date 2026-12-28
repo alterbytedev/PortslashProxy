@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 type Listener = (event: unknown) => void;
 const listeners: Record<string, Listener> = {};
-const tab = { url: "https://app.example/dashboard/projects", focus: vi.fn() };
+const tab = { url: "https://app.example/portslash/dashboard/projects", focus: vi.fn() };
 const worker = {
   location: { origin: "https://app.example" },
   addEventListener: (type: string, listener: Listener) => (listeners[type] = listener),
@@ -35,10 +35,10 @@ it("goes to the tab that shows the page, else opens one", async () => {
   expect(tab.focus).toHaveBeenCalled();
   expect(worker.clients.openWindow).not.toHaveBeenCalled();
   await press("/dashboard/settings");
-  expect(worker.clients.openWindow).toHaveBeenCalledWith("https://app.example/dashboard/settings");
+  expect(worker.clients.openWindow).toHaveBeenCalledWith("https://app.example/portslash/dashboard/settings");
 });
 
 it("never opens another site", async () => {
   await press("https://evil.example/x");
-  expect(worker.clients.openWindow).toHaveBeenCalledWith("https://app.example/dashboard");
+  expect(worker.clients.openWindow).toHaveBeenCalledWith("https://app.example/portslash/dashboard");
 });

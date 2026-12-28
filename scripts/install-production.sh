@@ -211,7 +211,7 @@ start() {
   ln -sfn "$1" "$HOME_DIR/current"
   systemctl restart "$NAME"
   for _ in $(seq 30); do
-    curl -sf -o /dev/null "http://127.0.0.1:$PORT/login" && return
+    curl -sf -o /dev/null "http://127.0.0.1:$PORT/portslash/login" && return
     sleep 1
   done
   return 1

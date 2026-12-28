@@ -68,7 +68,7 @@ When it refuses or does not answer, the task fails at once and the person can tr
 It calls back whenever there is news:
 
 ```bash
-curl https://your-app.com/api/tasks/<id>/callback \
+curl https://your-app.com/portslash/api/tasks/<id>/callback \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
   -d '{ "status": "running", "done": 40 }'
@@ -116,11 +116,6 @@ itself and survives new versions. The table, the screen and the notifications st
 - Three tasks per person at the same time. Finished ones are deleted after 30 days, when the person starts something new.
 - When the server stops halfway, the task counts as failed after two minutes without news. The bell finds that out within a minute or so, on any page.
 - Pause finishes the step that is busy.
-
-<!-- samples:start -->
-Try it at `/dashboard/samples/tasks`: one that works, one that fails halfway, and one that another
-system does.
-<!-- samples:end -->
 
 ## Timed jobs
 

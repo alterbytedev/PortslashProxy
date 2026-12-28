@@ -1,0 +1,84 @@
+import "server-only";
+
+import { connect } from "node:net";
+import { env } from "@/config/env";
+import { RuleError } from "@/lib/server/rules";
+import type { ProxyRoute, ProxySettings } from "@/lib/types";
+import type { RouteForm } from "@/lib/validation/route";
+
+/** Nginx tests its settings and reloads before the answer comes. */
+const PATIENCE_MS = 95_000;
+
+/** What the proxy calls a field, and what the form calls it. */
+const FIELDS: Readonly<Record<string, string>> = {
+  new_name: "name",
+  max_upload_mb: "maxUploadMb",
+  expires_in: "expires",
+  keep_prefix: "keepPrefix",
+};
+
+/** portslash-ctl does not run, or this dashboard may not use it. */
+export class ProxyDownError extends RuleError {
+  constructor(cause: unknown) {
+    super("The proxy service does not answer. On the server, look at: systemctl status portslash-ctl.socket");
+    this.cause = cause;
+  }
+}
+
+/** One line of JSON to portslash-ctl, and one back. See docs/ai/proxy.md */
+async function ask<T>(request: Record<string, unknown>): Promise<T> {
+  const text = await new Promise<string>((resolve, reject) => {
+    const parts: Buffer[] = [];
+    const socket = connect(env.PROXY_SOCKET, () => socket.write(`${JSON.stringify(request)}\n`));
+    socket.setTimeout(PATIENCE_MS, () => socket.destroy(new Error("portslash-ctl took too long")));
+    socket.on("data", (part: Buffer) => parts.push(part));
+    socket.on("end", () => resolve(Buffer.concat(parts).toString()));
+    socket.on("error", (error) => reject(new ProxyDownError(error)));
+  });
+  if (!text) throw new ProxyDownError(new Error("portslash-ctl gave no answer"));
+  const answer = JSON.parse(text) as ({ ok: true } & T) | { ok: false; error: string; field: string | null };
+  if (answer.ok) return answer;
+  throw new RuleError(answer.error, answer.field ? (FIELDS[answer.field] ?? answer.field) : undefined);
+}
+
+export function listRoutes() {
+  return ask<{ routes: ProxyRoute[]; settings: ProxySettings }>({ action: "list" });
+}
+
+/** Whether each backend answers, by the name of the route. */
+export async function getRouteStatus() {
+  return (await ask<{ up: Record<string, boolean> }>({ action: "status" })).up;
+}
+
+export async function testBackend(backend: string) {
+  return (await ask<{ up: boolean }>({ action: "test-backend", backend })).up;
+}
+
+type Changed = { route: ProxyRoute; warnings: string[] };
+
+/** `oldName`: the route that changes. Left out: a new one. */
+export function saveRoute(form: RouteForm, oldName?: string) {
+  const fields = {
+    backend: form.backend,
+    access: form.access,
+    // Without a password, the proxy keeps the one there is, or says that it needs one.
+    ...(form.access === "password" && { password: { user: form.user ?? "", ...(form.password && { password: form.password }) } }),
+    keep_prefix: form.keepPrefix,
+    max_upload_mb: form.maxUploadMb ?? null,
+    timeout: form.timeout ?? null,
+    ...(form.expires !== "keep" && { expires_in: form.expires === "never" ? null : Number(form.expires) }),
+  };
+  return ask<Changed>(
+    oldName === undefined
+      ? { action: "add", name: form.name, ...fields }
+      : { action: "edit", name: oldName, new_name: form.name, redirect: form.redirect, ...fields }
+  );
+}
+
+export function setRouteEnabled(name: string, enabled: boolean) {
+  return ask<Changed>({ action: "edit", name, enabled });
+}
+
+export function removeRoute(name: string) {
+  return ask<Changed>({ action: "remove", name });
+}

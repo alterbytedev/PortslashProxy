@@ -9,7 +9,7 @@ async function load(settings: Record<string, string>) {
 }
 
 const vercel = { VERCEL_PROJECT_PRODUCTION_URL: "acme.com", VERCEL_BRANCH_URL: "acme-git-x.vercel.app" };
-const both = (url: string) => [url, url];
+const both = (url: string) => [`${url}/portslash`, `${url}/portslash`];
 
 afterEach(() => vi.unstubAllEnvs());
 

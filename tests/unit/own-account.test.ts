@@ -53,7 +53,7 @@ describe("an account belongs to who reads its email and knows its password", () 
   it("is not verified by a click of someone who did not make it", async () => {
     await signUp(browser()); // Someone else, with the address of Ana.
     const response = await browser()(link); // Ana clicks the link in the email.
-    expect(response.headers.get("location")).toBe("/login?verify=first");
+    expect(response.headers.get("location")).toBe("http://localhost:3000/portslash/login?verify=first");
     expect(db.user[0].emailVerified).toBe(false);
   });
 

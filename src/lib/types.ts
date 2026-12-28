@@ -15,18 +15,6 @@ export type UserSummary = Prisma.UserGetPayload<{
   };
 }>;
 
-/** Figures and newest accounts shown on the dashboard overview. */
-export interface UserOverview {
-  total: number;
-  pending: number;
-  /** Accounts created in the last 30 days. */
-  recent: number;
-  tenants: number;
-  /** How many people there are of each. One that nobody has is missing or 0. */
-  ranks: Partial<Record<Rank, number>>;
-  newest: UserSummary[];
-}
-
 /** One line of the error list. Built by `listErrorPage`, shown by `ErrorTable`. */
 export interface ErrorIssueRow {
   id: string;
@@ -101,3 +89,26 @@ export interface NotificationRow {
 
 /** The same record as the browser gets it from an API route: JSON has no dates. */
 export type FromApi<T> = { [Key in keyof T]: T[Key] extends Date ? string : T[Key] };
+
+/** One route, as services/proxy tells it. `name` is "" for the one on /. */
+export interface ProxyRoute {
+  name: string;
+  backend: string;
+  access: "login" | "password" | "public";
+  password: { user: string } | null;
+  keep_prefix: boolean;
+  enabled: boolean;
+  /** Null: the setting for all routes. */
+  max_upload_mb: number | null;
+  timeout: number | null;
+  /** In seconds, as Unix counts. */
+  expires_at: number | null;
+  old_names: string[];
+}
+
+/** What a route has when it says nothing else. */
+export interface ProxySettings {
+  access: ProxyRoute["access"];
+  max_upload_mb: number;
+  timeout: number;
+}

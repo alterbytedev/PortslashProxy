@@ -22,11 +22,6 @@
 | [Working with AI agents](./guide/ai-agents.md) | Get good results from Cursor, Codex or Claude |
 | [Feature specs](./specs/README.md) | Describe a feature before building it |
 
-<!-- samples:start -->
-The app also ships with sample pages. [Samples](./guide/samples.md) explains how
-to use them and how to remove them when your product is ready.
-<!-- samples:end -->
-
 ## For AI agents
 
 Agents start at [AGENTS.md](../AGENTS.md), which links the rule files in

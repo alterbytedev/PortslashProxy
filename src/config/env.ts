@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BASE_PATH } from "./base-path";
 
 /**
  * Single validated server/runtime env surface. Import from server code and route handlers only.
@@ -60,6 +61,8 @@ const envSchema = z.object({
   SSO_LOGIN_URL: emptyToUndefined,
   SSO_PUBLIC_KEY: emptyToUndefined,
   SSO_JWKS_URL: emptyToUndefined,
+  /** Where portslash-ctl listens, see docs/ai/proxy.md */
+  PROXY_SOCKET: z.preprocess((v) => (v === "" || v === undefined ? "/run/portslash.sock" : v), z.string()),
   /** The Python service in services/automation, see docs/guide/other-systems.md. Read by src/config/systems.ts */
   AUTOMATION_URL: emptyToUndefined,
   AUTOMATION_SECRET: emptyToUndefined,
@@ -134,6 +137,7 @@ function loadEnv() {
     SSO_LOGIN_URL: process.env.SSO_LOGIN_URL,
     SSO_PUBLIC_KEY: process.env.SSO_PUBLIC_KEY,
     SSO_JWKS_URL: process.env.SSO_JWKS_URL,
+    PROXY_SOCKET: process.env.PROXY_SOCKET,
     AUTOMATION_URL: process.env.AUTOMATION_URL,
     AUTOMATION_SECRET: process.env.AUTOMATION_SECRET,
     VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
@@ -158,7 +162,9 @@ function loadEnv() {
 
   const d = result.data;
   checkPush(d.VAPID_PUBLIC_KEY, d.VAPID_PRIVATE_KEY, d.VAPID_SUBJECT);
-  const betterAuthUrl = d.BETTER_AUTH_URL ?? d.APP_URL;
+  // People fill in the address of the server. Where the dashboard is on it is our business.
+  const appUrl = new URL(d.APP_URL).origin + BASE_PATH;
+  const betterAuthUrl = d.BETTER_AUTH_URL ? new URL(d.BETTER_AUTH_URL).origin + BASE_PATH : appUrl;
   // A real site, not `npm run dev` and not a build that is tried on this computer.
   const isDeployed = d.NODE_ENV === "production" && !LOCAL_ADDRESS.test(d.APP_URL);
   // env.development is in git, so everyone knows the secret in it.
@@ -167,6 +173,8 @@ function loadEnv() {
   }
   return {
     ...d,
+    /** Of the dashboard, so with the base path: links are this and a path. */
+    APP_URL: appUrl,
     BETTER_AUTH_URL: betterAuthUrl,
     isProduction: d.NODE_ENV === "production",
     isDevelopment: d.NODE_ENV === "development",

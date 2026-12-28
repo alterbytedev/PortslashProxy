@@ -30,9 +30,6 @@ model User {
   notifications     Notification[]
   tasks             BackgroundTask[]
   pushSubscriptions PushSubscription[]
-  // samples:start
-  ownedProjects     Project[]          @relation("ProjectOwner")
-  // samples:end
 
   @@unique([email])
   @@map("User")
@@ -140,7 +137,7 @@ model SiteConfig {
   /// Closed at first: people join by invitation, and an invited address can always sign up
   signupEnabled         Boolean  @default(false) @map("signup_enabled")
   /// False: one tenant, and everyone is in it. See tenancy.service.ts
-  multiTenant           Boolean  @default(true) @map("multi_tenant")
+  multiTenant           Boolean  @default(false) @map("multi_tenant")
   /// "viewer" or "operator", for people who join the only tenant by themselves
   newUserRole           String   @default("viewer") @map("new_user_role")
   forgotPasswordEnabled Boolean  @default(true) @map("forgot_password_enabled")
@@ -228,10 +225,6 @@ model Tenant {
   activity        ActivityLog[]
   notifications   Notification[]
   tasks           BackgroundTask[]
-  // samples:start
-  projects        Project[]
-  surveyResponses SurveyResponse[]
-  // samples:end
   payments        Payment[]
 }
 
@@ -338,51 +331,6 @@ model TenantInvite {
   /// Every new invitation clears out the expired ones
   @@index([expiresAt])
 }
-
-// samples:start
-/// Example of data that belongs to a tenant.
-model Project {
-  id        String    @id @default(cuid())
-  tenantId  String
-  name      String
-  /// "planned", "active" or "done"
-  status    String    @default("planned")
-  dueDate   DateTime? @db.Date
-  /// Should be a member of the tenant; the service checks it on every write
-  ownerId   String?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  owner  User?  @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: SetNull)
-
-  @@index([tenantId, createdAt])
-  @@index([ownerId])
-}
-
-// samples:end
-
-// samples:start
-/// One answer to the public customer survey of a tenant. Anyone may send one, so the answers are kept as they came.
-model SurveyResponse {
-  id           String   @id @default(cuid())
-  tenantId     String
-  name         String   @default("")
-  email        String   @default("")
-  /// 1 to 5
-  satisfaction Int
-  /// "yes", "maybe" or "no"
-  recommend    String
-  favorites    String[]
-  comment      String   @default("")
-  createdAt    DateTime @default(now())
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
-  @@index([tenantId, createdAt])
-}
-
-// samples:end
 
 /// The second step at sign-in: the secret of an authenticator app, and the backup codes. See better-auth two-factor.
 model TwoFactor {

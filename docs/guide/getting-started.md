@@ -72,6 +72,7 @@ The app checks them when it starts and names any that are missing.
 | `SSO_NAME`, `SSO_ISSUER`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET`, `SSO_LOGIN_URL`, `SSO_PUBLIC_KEY`, `SSO_JWKS_URL` | For single sign-on | Which ones, and what to do in the other website: [Single sign-on](./single-sign-on.md) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | For push notifications | All three or none. Keys: `npx web-push generate-vapid-keys`. `VAPID_SUBJECT` is your address, as `mailto:you@example.com` |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `XENDIT_SECRET_KEY`, `XENDIT_CALLBACK_TOKEN` | For payments | The keys of the provider you chose in the site settings: [Payments](./payments.md) |
+| `PROXY_SOCKET` | No | Where `portslash-ctl` listens, `/run/portslash.sock` when left out. The dashboard changes routes through it |
 | `AUTOMATION_URL`, `AUTOMATION_SECRET` | For a Python service | Where it is and the secret both sides have: [Other systems](./other-systems.md#start-the-python-service) |
 
 ## Commands

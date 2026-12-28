@@ -62,10 +62,6 @@ Read only the files that match the task.
 | A new screen, form, button or flow, or a test of usability that fails | [docs/ai/usability.md](./docs/ai/usability.md) |
 <!-- rules:end -->
 
-<!-- samples:start -->
-Working examples of every component and of whole screens are in `src/app/dashboard/samples`. Copy the closest one; never import from it, it gets deleted.
-<!-- samples:end -->
-
 ## Commands
 
 ```bash

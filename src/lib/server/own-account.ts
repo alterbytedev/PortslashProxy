@@ -2,6 +2,7 @@ import "server-only";
 
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { decodeJwt } from "jose";
+import { env } from "@/config/env";
 
 /** Another way to sign in would stay with the account when the owner of the address takes it over. */
 const NEEDS_VERIFIED_EMAIL = ["/passkey/generate-register-options", "/passkey/verify-registration", "/two-factor/enable"];
@@ -30,7 +31,7 @@ export const ownAccount = () => ({
         handler: createAuthMiddleware(async (ctx) => {
           const email = emailOf(ctx.query?.token);
           const session = await getSessionFromCtx(ctx);
-          if (!email || session?.user.email.toLowerCase() !== email) throw ctx.redirect("/login?verify=first");
+          if (!email || session?.user.email.toLowerCase() !== email) throw ctx.redirect(`${env.APP_URL}/login?verify=first`);
         }),
       },
       {

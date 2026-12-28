@@ -251,6 +251,18 @@ class ProxyTest(unittest.TestCase):
         other.shutdown()
         other.server_close()
 
+    def test_edit_and_rename_at_once(self):
+        self.add(access="password", password={"user": "ana", "password": "long enough"})
+        with self.assertRaises(Problem):
+            self.do("edit", name="shop", new_name="Not A Name", max_upload_mb=7)
+        self.assertEqual(self.do("list")["routes"][0]["max_upload_mb"], None)
+        # Only the username that it has: the password stays. Another username needs a password.
+        route = self.do("edit", name="shop", new_name="store", password={"user": "ana"}, max_upload_mb=7)["route"]
+        self.assertEqual((route["name"], route["old_names"], route["max_upload_mb"]), ("store", ["shop"], 7))
+        self.assertEqual(self.get("/store/a", Authorization="Basic " + base64.b64encode(b"ana:long enough").decode())[0], 200)
+        with self.assertRaises(Problem):
+            self.do("edit", name="store", password={"user": "eva"})
+
     def test_rename(self):
         self.add(max_upload_mb=7)
         self.assertEqual(self.do("rename", name="shop", new_name="store")["route"]["max_upload_mb"], 7)

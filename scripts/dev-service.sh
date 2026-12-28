@@ -66,7 +66,7 @@ loginctl enable-linger "$(id -un)" 2> /dev/null || as_root loginctl enable-linge
 as_root tailscale serve --bg --https="$HTTPS_PORT" "http://127.0.0.1:$PORT" > /dev/null
 
 for _ in $(seq 90); do
-  if curl -sf -o /dev/null -m 60 "http://127.0.0.1:$PORT/api/health"; then
+  if curl -sf -o /dev/null -m 60 "http://127.0.0.1:$PORT/portslash/api/health"; then
     echo "Ready: $url"
     echo "Logs: journalctl --user -u $NAME -f"
     exit 0

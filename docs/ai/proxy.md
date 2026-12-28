@@ -27,12 +27,22 @@ without packages. It is the only thing that writes Nginx settings, and works whe
 - A route that needs a sign-in is closed when the dashboard does not answer. Never open.
 - Secrets never go in an answer (`for_people`) or an argument of a command.
 
+## In the dashboard
+
+| File | Holds |
+| --- | --- |
+| `src/lib/server/services/proxy.service.ts` | The requests to `ctl.py`. The only file that opens the socket (`PROXY_SOCKET`). A `Problem` becomes a `RuleError` with the field of the form |
+| `src/lib/server/route-actions.ts`, `src/components/dashboard/routes/` | The page Routes, on `/dashboard`. Who has `platform:site` manages routes, others see the apps they can open |
+| `src/lib/server/gate.ts` | `getVisitor`: who may open an app that needs a sign-in. For the gate and `/open` alike, or visitors go round in circles |
+
+The dashboard checks a form only to help people. The rules stay in Python.
+
 ## What Nginx expects of the dashboard
 
 | Address | Answer |
 | --- | --- |
 | `/portslash/api/gate` | `204` with `X-Portslash-User` when the visitor is signed in, else `401`. For every request of a protected app, so it has to be fast |
-| `/portslash/open/<path>` | Asks to sign in when needed, then sends the visitor to `/<path>`. Only to a route that exists |
+| `/portslash/open/<path>` | Asks to sign in when needed, then sends the visitor to `/<path>` on this address, never to another site |
 
 ## Test
 

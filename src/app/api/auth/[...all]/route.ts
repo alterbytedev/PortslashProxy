@@ -1,10 +1,11 @@
+import type { NextRequest } from "next/server";
+import { env } from "@/config/env";
 import { auth } from "@/lib/server/better-auth";
-import { toNextJsHandler } from "better-auth/next-js";
 
-const handler = toNextJsHandler(auth);
+/** Next.js takes the base path out of the address, and Better Auth looks for its own full one. */
+function handler(request: NextRequest): Promise<Response> {
+  const { pathname, search } = request.nextUrl;
+  return auth.handler(new Request(`${env.BETTER_AUTH_URL}${pathname}${search}`, request));
+}
 
-export const GET = handler.GET;
-export const POST = handler.POST;
-export const PATCH = handler.PATCH;
-export const PUT = handler.PUT;
-export const DELETE = handler.DELETE;
+export { handler as GET, handler as POST, handler as PUT, handler as PATCH, handler as DELETE };

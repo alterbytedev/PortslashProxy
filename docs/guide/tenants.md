@@ -48,8 +48,7 @@ it under **Site settings**, with **Multi-tenancy**. It starts on.
 - An admin can still remove someone. That person cannot come back without an invitation.
 
 The code is the same in both: with one tenant, the app has many tenants of which
-there is one. So you can change your mind later. The homepage text is not part of
-the switch; change it in `src/config/home.ts`.
+there is one. So you can change your mind later.
 
 ## Create a tenant
 

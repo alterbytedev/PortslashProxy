@@ -22,12 +22,12 @@ who signs up is in it. It is the same code with one row: never write a second pa
 | --- | --- |
 | `src/app/` | Pages, layouts, route handlers |
 | `src/app/dashboard/<feature>/` | One signed-in feature per folder |
-| `src/app/api/` | Route handlers: `health`, `auth/[...all]`, `errors`, `tasks`, `notifications`, `webhooks/[sender]`, `payments/[stripe or xendit]`, `cron/[job]`, `analytics/vitals`, `openapi.json`, `platform/`, `sso/logout`, yours |
+| `src/app/api/` | Route handlers: `health`, `auth/[...all]`, `errors`, `tasks`, `notifications`, `webhooks/[sender]`, `payments/[stripe or xendit]`, `cron/[job]`, `analytics/vitals`, `openapi.json`, `gate` (for Nginx), `routes/status`, `platform/`, `sso/logout`, yours |
 | `src/components/ui/` | Generic parts, exported from `index.ts`; charts in `ui/charts`, text editors in `ui/editor` |
 | `src/components/layout/` | Page frame: `Page`, `ContentSection`, `SettingsSection`, sidebar, navbar, `QuickSearch` (Ctrl+K), `Notifications` (the bell) |
-| `src/components/auth/`, `home/`, `providers/` | Parts of the sign-in pages, of the homepage, and what wraps the whole app |
-| `src/components/dashboard/` | Parts of one feature: `platform/` for super admins, `tenant/` for the people of a tenant |
-| `src/config/` | `env.ts` (checked settings), `background-tasks.ts` (all work that can go on in the background), `nav.ts` (every dashboard page with its permissions), `site.ts`, `auth-paths.ts`, `sso.ts` (the other website people can come from), `systems.ts` (other systems this app calls), `webhooks.ts` (messages it accepts), `cron.ts` (timed jobs), `payments.ts` (plans), `api-docs.ts` (routes in the API document), `home.ts` and `home-features.ts` (homepage) |
+| `src/components/auth/`, `providers/` | Parts of the sign-in pages, and what wraps the whole app |
+| `src/components/dashboard/` | Parts of one feature: `routes/` for the proxy, `platform/` for super admins, `tenant/` for the people of a tenant |
+| `src/config/` | `env.ts` (checked settings), `background-tasks.ts` (all work that can go on in the background), `nav.ts` (every dashboard page with its permissions), `site.ts`, `auth-paths.ts`, `sso.ts` (the other website people can come from), `systems.ts` (other systems this app calls), `webhooks.ts` (messages it accepts), `cron.ts` (timed jobs), `payments.ts` (plans), `api-docs.ts` (routes in the API document), `base-path.ts` (where the dashboard is) |
 | `src/hooks/` | `useServerAction`, `useAutoSave`, `useServerTable`, `useBackgroundTasks`, `useInfiniteList`, `useLiveUpdates`, `useRefreshList`, `useCrudList`, `useToday`, `useDismissed` (closed for good, in this browser), and for layout `useMediaQuery` and `useElementWidth` |
 | `src/lib/server/` | Server-only code |
 | `src/lib/server/services/` | Business logic and database queries |

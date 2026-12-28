@@ -5,6 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 import type { z } from "zod";
 import { explainError } from "@/lib/browser-errors";
 import { parseForm, type ActionResult, type FieldErrors } from "@/lib/forms";
+import { runAction } from "@/lib/password-proof";
 import { FormContext, FormError } from "./form-field";
 
 interface FormProps<S extends z.ZodObject>
@@ -64,7 +65,7 @@ export function Form<S extends z.ZodObject>({ schema, action, onSuccess, childre
 
     let result: ActionResult;
     try {
-      result = await action?.(formData);
+      result = action && (await runAction(() => action(formData)));
     } catch (failure) {
       unstable_rethrow(failure); // A redirect is not an error.
       return show({ error: explainError(failure) });

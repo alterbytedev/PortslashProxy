@@ -5,6 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 import { toast } from "sonner";
 import { explainError } from "@/lib/browser-errors";
 import type { ActionResult } from "@/lib/forms";
+import { runAction } from "@/lib/password-proof";
 
 /**
  * Runs a server action from a button, switch or menu. Shows its `error`, or
@@ -18,7 +19,7 @@ export function useServerAction() {
   function run(action: () => Promise<ActionResult>, success?: string, onSuccess?: () => unknown) {
     startTransition(async () => {
       try {
-        const result = await action();
+        const result = await runAction(action);
         if (result?.error) return void toast.error(result.error);
         if (success) toast.success(success);
         await onSuccess?.();

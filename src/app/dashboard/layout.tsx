@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { WELCOME_PATH } from "@/config/auth-paths";
 import { isImpersonated, requireVerifiedAuth } from "@/lib/server/auth";
 import { getPermissions } from "@/lib/server/permissions";
-import { needsSecondStep } from "@/lib/server/second-step";
 import { Callout } from "@/components/ui";
 import { Link } from "@/components/ui/link";
 import { Sidebar, Navbar } from "@/components/layout";
@@ -18,6 +17,8 @@ import { KeepPushDevice } from "@/components/dashboard/PushSettings";
 import { isPushOn } from "@/lib/server/services/push.service";
 import { DashboardToasts } from "@/components/dashboard/DashboardToasts";
 import { Suspense } from "react";
+import { PasswordPrompt } from "@/components/dashboard/PasswordPrompt";
+import { env } from "@/config/env";
 import { ImpersonationBanner } from "@/components/dashboard/ImpersonationBanner";
 
 export default async function DashboardLayout({
@@ -58,15 +59,16 @@ export default async function DashboardLayout({
             />
             <main className="w-full max-w-400 flex-1 p-4 md:px-5 print:p-0">
               {impersonated && <ImpersonationBanner email={user.email} />}
-              {needsSecondStep(user) && (
-                <Callout variant="warning" className="mb-4">
-                  Turn on two-factor sign-in under <Link href="/dashboard/settings" className="underline underline-offset-4">Account settings</Link>. Until then the
-                  platform pages are closed for you.
+              {env.isDeployed && user.superAdmin && !user.twoFactorEnabled && (
+                <Callout className="mb-4">
+                  This account can change everything here. Protect it with two-factor sign-in, under{" "}
+                  <Link href="/dashboard/settings" className="underline underline-offset-4">Account settings</Link>.
                 </Callout>
               )}
               <InvitesForMe invites={invites} current={tenant?.name} />
               {children}
             </main>
+            <PasswordPrompt />
           </div>
         </div>
       </QueryProvider>

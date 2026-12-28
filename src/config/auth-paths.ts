@@ -6,6 +6,9 @@ export const PATH_HEADER = "x-asked-path" as const;
 /** Where someone without a tenant makes or joins one. */
 export const WELCOME_PATH = "/welcome" as const;
 
+/** Before the address of an app: signs in when needed, then goes to the app. Nginx sends people here. */
+export const OPEN_PATH = "/open" as const;
+
 /** Starts signing in through another website, or goes on when someone is signed in. Links on that website go here. */
 export const SSO_PATH = "/sso" as const;
 
@@ -19,13 +22,13 @@ export const SSO_ERRORS: Readonly<Record<string, string>> = {
 
 /**
  * Where to go after signing in. Anyone can put an address in the link to the
- * sign-in page, so everything but a dashboard page becomes the overview.
+ * sign-in page, so everything but a dashboard page or an app becomes the overview.
  */
 export function getPathAfterLogin(callbackUrl: string | undefined): string {
   const base = "http://localhost";
   if (callbackUrl && URL.canParse(callbackUrl, base)) {
     const { origin, pathname, search } = new URL(callbackUrl, base);
-    if (origin === base && /^\/dashboard(\/|$)/.test(pathname)) return pathname + search;
+    if (origin === base && /^\/(dashboard|open)(\/|$)/.test(pathname)) return pathname + search;
   }
   return "/dashboard";
 }

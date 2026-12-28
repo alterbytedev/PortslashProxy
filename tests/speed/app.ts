@@ -1,3 +1,4 @@
+import { BASE_PATH } from "@/config/base-path";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
@@ -18,9 +19,10 @@ export async function startApp() {
   if (!existsSync(".next/BUILD_ID")) throw new Error("There is no build yet. Use `npm run speed`, or `npm run build:app` first.");
   const watch = await watchDatabase(getSpeedDatabase());
   const port = await findFreePort();
-  const address = `http://localhost:${port}`;
+  const origin = `http://localhost:${port}`;
+  const address = origin + BASE_PATH;
   const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
-    env: { ...process.env, NODE_ENV: "production", DATABASE_URL: watch.url, APP_URL: address, BETTER_AUTH_URL: address },
+    env: { ...process.env, NODE_ENV: "production", DATABASE_URL: watch.url, APP_URL: origin, BETTER_AUTH_URL: origin },
     stdio: ["ignore", "ignore", "inherit"],
   });
 
@@ -30,7 +32,7 @@ export async function startApp() {
   }
   const signIn = await fetch(`${address}/api/auth/sign-in/email`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Origin: address },
+    headers: { "Content-Type": "application/json", Origin: origin },
     body: JSON.stringify(ADMIN),
   });
   if (!signIn.ok) throw new Error(`Signing in failed: ${await signIn.text()}`);

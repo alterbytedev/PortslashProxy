@@ -17,10 +17,6 @@ export interface ApiOperation {
 export const apiOperations: readonly ApiOperation[] = [
   { path: "/api/health", method: "get", summary: "Is the site up", tags: ["System"], auth: "none" },
   { path: "/api/health/ready", method: "get", summary: "Can this server take visitors, so also: does it reach the database", tags: ["System"], auth: "none" },
-  // samples:start
-  { path: "/api/samples/photos", method: "get", summary: "One page of photos, by cursor", tags: ["Samples"], auth: "session", query: z.object({ cursor: z.string().optional() }) },
-  { path: "/api/samples/survey/export", method: "get", summary: "The answers of the survey as CSV", tags: ["Samples"], auth: "session" },
-  // samples:end
 ];
 
 /** Turns a list of operations into an OpenAPI 3.1 document. Schemas come from Zod, the same as the checks. */
@@ -58,7 +54,7 @@ export function buildOpenApi(base: string, operations: readonly ApiOperation[] =
     components: {
       securitySchemes: {
         // On https the cookie has a __Secure- prefix; it is the cookie of the sign-in.
-        session: { type: "apiKey", in: "cookie", name: "better-auth.session_token", description: "Sign-in cookie" },
+        session: { type: "apiKey", in: "cookie", name: "portslash.session_token", description: "Sign-in cookie" },
       },
     },
   };

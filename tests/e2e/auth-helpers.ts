@@ -20,7 +20,7 @@ export async function submitSignup(
   email: string,
   password: string
 ): Promise<void> {
-  await page.goto("/signup", { waitUntil: "load", timeout: 60_000 });
+  await page.goto("/portslash/signup", { waitUntil: "load", timeout: 60_000 });
 
   const urlAfterNav = page.url();
   if (!urlAfterNav.includes("/signup")) {
@@ -54,7 +54,7 @@ export async function submitLogin(
   email: string,
   password: string
 ): Promise<void> {
-  await page.goto("/login", { waitUntil: "load", timeout: 60_000 });
+  await page.goto("/portslash/login", { waitUntil: "load", timeout: 60_000 });
 
   const signInBtn = page.getByRole("button", SIGN_IN);
   await expect(signInBtn).toBeVisible();
@@ -100,7 +100,7 @@ export async function signOutViaNavbar(page: Page): Promise<void> {
  * Asserts the user has no valid session: hitting protected routes must land on login.
  */
 export async function expectNoSessionForProtectedRoutes(page: Page): Promise<void> {
-  for (const path of ["/dashboard", "/dashboard/settings"] as const) {
+  for (const path of ["/portslash/dashboard", "/portslash/dashboard/settings"] as const) {
     await page.goto(path, { waitUntil: "domcontentloaded" });
     await expect(page).toHaveURL(/\/login/, { timeout: 25_000 });
   }

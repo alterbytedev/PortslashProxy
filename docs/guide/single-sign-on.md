@@ -28,8 +28,8 @@ Both are equally safe. The two websites may be on the same domain or on differen
 
    | Setting | Value |
    | --- | --- |
-   | Redirect URI | `https://your-app.com/api/auth/callback/sso` |
-   | Back-channel logout URL | `https://your-app.com/api/sso/logout` |
+   | Redirect URI | `https://your-app.com/portslash/api/auth/callback/sso` |
+   | Back-channel logout URL | `https://your-app.com/portslash/api/sso/logout` |
 
 2. Set these here, and deploy again:
 
@@ -70,7 +70,7 @@ a deploy here.
 On the other website, link to this address. `to` is optional and can be any page of the dashboard:
 
 ```text
-https://your-app.com/sso?to=/dashboard/projects
+https://your-app.com/portslash/sso?to=/dashboard/projects
 ```
 
 The sign-in page here gets a button too, for people who start on this side.

@@ -17,7 +17,7 @@ export function AuthPageLayout({
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-muted px-4 py-10">
       <div className="w-full max-w-sm">
-        <Brand href="/home" />
+        <Brand href="/dashboard" />
         <div className="mt-4 rounded-lg border border-border bg-card p-5 sm:p-6">
           <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
           <p className="mt-1 text-pretty text-muted-foreground">{description}</p>

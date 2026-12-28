@@ -95,13 +95,6 @@ npm run dev
 A new table also needs a [spec](../specs/README.md) that names it, or `npm run check` fails:
 `npm run generate:spec project`.
 
-<!-- samples:start -->
-A complete version is in `src/app/dashboard/samples/projects`, with status, due
-date, owner, edit, a detail page, search and paging in the database, and an API
-at `src/app/api/samples/projects`. Its table is also called `Project`, so use
-another name or remove the samples first.
-<!-- samples:end -->
-
 ### What it wrote
 
 | File | Does |
@@ -318,7 +311,6 @@ may send also limits how often. The rules are in [public-pages.md](../ai/public-
 | You want | Where |
 | --- | --- |
 | A page in English and Indonesian | Texts in `src/lib/i18n/messages.ts`, the choice with `LocaleSwitch` |
-| A page that search engines find | Add it in `src/app/sitemap.ts`. `src/app/robots.ts` keeps the private ones out |
 | Another name, colour or icon for the installed app | `src/app/manifest.ts` and `public/icons`. There is no offline use |
 | How fast pages open for visitors | Search the server log for `web-vital` |
 
@@ -336,27 +328,11 @@ Add a name, a cron pattern and the work in `src/config/cron.ts`; on Vercel also 
 
 It is not switched on. To add it:
 
-1. In Google Cloud, create a web client with the redirect address `{APP_URL}/api/auth/callback/google`.
+1. In Google Cloud, create a web client with the redirect address `{APP_URL}/portslash/api/auth/callback/google`.
 2. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to `.env` and to `src/config/env.ts`.
 3. Add the provider in `src/lib/server/better-auth.ts`, as in the [Better Auth guide](https://www.better-auth.com/docs/authentication/google).
 4. In a client component, make `const authClient = createAuthClient()` with `createAuthClient` from `better-auth/client`.
 5. Add a button to the sign-in form that calls `authClient.signIn.social({ provider: "google" })`.
-
-## Change the homepage
-
-All text of `/home` is in `src/config/home.ts`: titles, features, steps, questions
-and buttons. The features, one tab for each area, are in `src/config/home-features.ts`
-next to it. Edit them there and the page follows.
-
-| To | Do |
-| --- | --- |
-| Add, remove or reorder a feature, step or question | Change its list. A row is one block with a title and a text |
-| Hide a whole part | Empty its main list: `areas: []`, `talks: []`, `steps: []`, or `items: []` for the questions |
-| Change a button | Edit `actions`. The first one is filled. Links to `/signup` hide while sign-up is closed |
-| Change the name, menu or GitHub link | `src/config/site.ts` |
-| Change a picture of a screen | `src/components/home/ProductPreview.tsx`, and `PreviewScreens.tsx` in the same folder for those in the tabs. A new one also gets a name in `FeaturePreviews.tsx` |
-
-Only promise what the app does. Someone who signs up will look for it.
 
 ## Change the look
 
