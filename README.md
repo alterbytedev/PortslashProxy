@@ -4,20 +4,24 @@
 
 # portslash
 
-**Give every app on your server its own address, from one dashboard.**
+**A self-hosted Nginx web GUI: a reverse proxy manager that gives every app on your server its own web address.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 ![Nginx](https://img.shields.io/badge/proxy-Nginx-009639?logo=nginx&logoColor=white)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)
 ![Python, no packages](https://img.shields.io/badge/core-Python_stdlib-3776AB?logo=python&logoColor=white)
 
-[Install](#install) · [A look around](#a-look-around) · [What it does](#what-it-does) · [How it works](#how-it-works) · [Status](#status) · [Development](#development) · [Documentation](#documentation)
+[Install](#install) · [New here?](#new-here) · [A look around](#a-look-around) · [What it does](#what-it-does) · [How it works](#how-it-works) · [Status](#status) · [Development](#development) · [Documentation](#documentation)
 
 </div>
 
 ---
 
-portslash is a dashboard for an **Nginx** reverse proxy. Enter a name and where the app runs, and it has an address:
+portslash is an open source **Nginx web UI** for managing a **reverse proxy** on your own server or homelab, without writing
+Nginx config files. Use a path (`example.com/shop/`) or a subdomain (`shop.example.com`), protect apps with a login, and reach
+them through **Cloudflare Tunnel**, **Tailscale Funnel**, a domain with **Let's Encrypt** SSL, or an IP address.
+
+Enter a name and where the app runs, and it has an address:
 
 ```text
 localhost:4001       ->  https://example.com/shop/
@@ -42,9 +46,28 @@ choose how people reach the server: **a domain, its IP address or a tunnel**. Th
 
 Updating, backups, removing it: [On your server](./docs/guide/deployment.md).
 
+## New here?
+
+Your app runs on a port of a computer, such as `localhost:4001`. A **route** gives it a web address that people can open, and
+says who may open it. You choose one of two kinds of address:
+
+| | Shared address | Its own address |
+| --- | --- | --- |
+| Looks like | `https://example.com/shop/` | `https://shop.example.com/` |
+| Think of it as | A room in one big building | A house of its own |
+| Works with | Apps that can run under a path | Almost any app, without changing it |
+| You need | Nothing extra | Your own domain, set up once |
+
+- **Your own domain** is a name you rent, such as `example.com`. One domain is enough for all your apps.
+- **Cloudflare Tunnel** is a private line between Cloudflare and your server. With it you need no public IP address and no open ports.
+- **Base path** is the part after the address, such as `/shop`. An app on a shared address has to know it. Set it in the app
+  (`basePath` in Next.js), then turn on **My app has a base path** in the route.
+
+In the dashboard, **How it works** on the page Routes explains the same with your own addresses.
+
 ### Which address suits your apps
 
-An app is below a path, `example.com/shop/`, or has an address of its own, `shop.example.com`. Not every app works below a path.
+A shared address is also called "below a path". Not every app works that way.
 
 | How people reach the server | Apps below a path | Apps that have to be on `/` |
 | --- | --- | --- |
@@ -59,8 +82,8 @@ An app is below a path, `example.com/shop/`, or has an address of its own, `shop
 - An IP address alone has no names to give to apps. Point a domain to it.
 - The dashboard can stay on Tailscale Funnel while the apps use your domain.
 
-Set it up once under **Settings > Server > Domain for apps**, then choose **Its own address** in a route. **How it works** on the page Routes explains
-the two kinds of address, a domain, Cloudflare and a base path in plain words.
+Set up your domain once under **Settings > Server > Domain for apps**. From then on a new route starts on **Its own address**.
+Routes that you have already stay as they are.
 
 ## A look around
 
@@ -77,9 +100,9 @@ the two kinds of address, a domain, Cloudflare and a base path in plain words.
 | Add a route | Rename it |
 | :---: | :---: |
 | ![The form with a name, where the app runs, its web address and who can open it](./docs/images/add-route.png) | ![Changing the name, with a redirect from the old address](./docs/images/rename.png) |
-| A name and a port are enough. **Test connection** tells if the app answers. | The old address can lead to the new one, so links keep working. |
+| A name and the port where the app runs are enough. **Test connection** tells if the app answers. | The old address can lead to the new one, so links keep working. |
 
-New to this? **How it works** explains it with your own addresses:
+**How it works** explains routes with your own addresses:
 
 ![The guide: how a route works, the two kinds of address, and which one to pick](./docs/images/how-it-works.png)
 
@@ -123,7 +146,7 @@ New to this? **How it works** explains it with your own addresses:
   | **Password** | Anyone with the username and password of that route | Sharing, scripts |
   | **Public** | Everyone | Apps with their own sign-in, or meant to be public |
 
-- **Per route:** keep the prefix, the largest upload, a timeout, and an end time ("open for 2 hours").
+- **Per route:** a base path for the app, the largest upload, a timeout, and an end time ("open for 2 hours").
 - **Safe changes:** a setting that Nginx refuses is undone at once, and the other routes keep working.
 - **Activity:** who changed which route, setting or account, and when.
 - **Settings:** the address, defaults for routes, accounts, email, and a backup of all routes.
@@ -215,6 +238,27 @@ sudo portslash reset-admin you@example.com
 ```
 
 More: [the proxy](./docs/ai/proxy.md).
+
+## Questions people ask
+
+### Is there a web GUI for Nginx?
+
+Yes, portslash is one for the reverse proxy part of Nginx: you add, change and turn off routes in the browser, and it writes
+and tests the Nginx settings. It is not an editor for your own Nginx config files. Sites that are in Nginx already stay as
+they are.
+
+### Is it an alternative to Nginx Proxy Manager?
+
+It can be. portslash is installed directly on Debian or Ubuntu, without Docker, and can put apps below a path as well as on
+a subdomain. It does not proxy TCP or UDP streams.
+
+### Can I use it without a domain or a public IP address?
+
+Yes. Point a tunnel such as Tailscale Funnel to it, or use the IP address in your own network. Apps are then below a path.
+
+### Can I add a login to an app that has none?
+
+Yes. **Require login** asks visitors to sign in first, and **Password** asks for a username and password of that route.
 
 ## Status
 
