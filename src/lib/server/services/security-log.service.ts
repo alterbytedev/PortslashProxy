@@ -63,6 +63,11 @@ export async function logSecurity(
   }
 }
 
+/** The last few, for the page Routes. */
+export function listRecentSecurityEvents() {
+  return prisma.securityEvent.findMany({ orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 5 });
+}
+
 /** Newest first. `before` is the id of the last entry of the page before; one that is gone gives the first page. */
 export async function listSecurityEvents(before?: string) {
   const rows = await prisma.securityEvent.findMany({

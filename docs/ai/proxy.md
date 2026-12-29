@@ -40,7 +40,7 @@ without packages. It is the only thing that writes Nginx settings, and works whe
 | File | Holds |
 | --- | --- |
 | `src/lib/server/services/proxy.service.ts` | The requests to `ctl.py`. The only file that opens the socket (`PROXY_SOCKET`). A `Problem` becomes a `RuleError` with the field of the form |
-| `src/lib/server/route-actions.ts`, `src/components/dashboard/routes/` | The page Routes, on `/dashboard`. Who has `platform:site` manages routes, others see the apps they can open. `RouteGuide.tsx` explains the kinds of address to people who are new: change it with the form. On the screen a backend is "Where the app runs", and `keep_prefix` is "My app has a base path" |
+| `src/lib/server/route-actions.ts`, `src/components/dashboard/routes/` | The page Routes, on `/dashboard`. Who has `platform:site` manages routes, others see the apps they can open. `RouteOverview.tsx` shows the defaults and the latest activity below the routes. `RouteGuide.tsx` explains the kinds of address to people who are new: change it with the form. On the screen a backend is "Where the app runs", and `keep_prefix` is "My app has a base path" |
 | `src/lib/server/server-actions.ts`, `src/components/dashboard/server/` | The page Server: address, defaults, email, backup |
 | `src/lib/server/server-id.ts` | `SERVER_ID`, which `/api/health` shows: how "Test address" sees that a tunnel leads to this server and not to another |
 | `src/lib/server/setup-actions.ts`, `src/app/setup/` | The wizard, see [backend.md](./backend.md#the-wizard) |

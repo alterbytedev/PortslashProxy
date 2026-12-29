@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
   EmptyState,
   SidePanel,
+  StatGroup,
   Status,
   type DataTableColumn,
 } from "@/components/ui";
@@ -57,6 +58,16 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
 
   // The count makes the form a new one each time, so nothing of the last route is left in it.
   const edit = (route?: ProxyRoute) => setPanel(({ count }) => ({ open: true, route, count: count + 1 }));
+
+  const enabled = routes.filter((route) => route.enabled);
+  /** A dash while the answer is on its way, never a zero that may be wrong. */
+  const count = (up: boolean) => (status ? enabled.filter(({ name }) => status[name] === up).length : "–");
+  const stats = [
+    { label: "Routes", value: routes.length, hint: `${routes.length - enabled.length} turned off` },
+    { label: "Running", value: count(true), hint: "Apps that answer now" },
+    { label: "Not responding", value: count(false), hint: "Check that these apps run" },
+    { label: "Public", value: enabled.filter(({ access }) => access === "public").length, hint: "Anyone can open these" },
+  ];
 
   const columns: DataTableColumn<ProxyRoute>[] = [
     {
@@ -104,6 +115,7 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
         </div>
       ) : (
         <div className="space-y-4">
+          <StatGroup items={stats} />
           <div className="flex gap-2">
             <Button onClick={() => edit()}><Plus /> Add route</Button>
             <Button variant="outline" onClick={() => setShowsGuide(true)}><CircleQuestionMark /> How it works</Button>
