@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SiteSettings } from "@/components/dashboard/platform/SiteSettings";
 import { AddressSettings } from "@/components/dashboard/server/AddressSettings";
+import { AppsDomainSettings } from "@/components/dashboard/server/AppsDomainSettings";
 import { BackupSettings } from "@/components/dashboard/server/BackupSettings";
 import { EmailSettings } from "@/components/dashboard/server/EmailSettings";
 import { RouteDefaults } from "@/components/dashboard/server/RouteDefaults";
@@ -36,6 +37,7 @@ export default async function ServerPage() {
               ip={proxy.address?.kind === "ip" ? new URL(proxy.address.url).hostname : ""}
             />
           </Suspense>
+          <AppsDomainSettings apps={proxy.apps} settings={proxy.settings} />
           <RouteDefaults settings={proxy.settings} />
         </>
       ) : (

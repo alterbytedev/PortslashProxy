@@ -10,6 +10,7 @@ import {
   Form,
   FormField,
   Input,
+  Link,
   ModalActions,
   NativeSelect,
   NativeSelectOption,
@@ -19,14 +20,15 @@ import {
 } from "@/components/ui";
 import { useServerAction } from "@/hooks";
 import { saveRoute, testBackend } from "@/lib/server/route-actions";
-import type { ProxyRoute, ProxySettings } from "@/lib/types";
+import { getAppHost, getRouteAddress, getRouteLabel } from "@/lib/route-address";
+import type { AppsDomain, ProxyRoute, ProxySettings } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
 import { routeSchema, type Access } from "@/lib/validation/route";
 
 const ACCESS_CHOICES: { value: Access; label: string; description: string }[] = [
-  { value: "login", label: "Require login", description: "People sign in with an account of this dashboard first. For apps without a sign-in." },
-  { value: "password", label: "Password", description: "One username and password for this app. For sharing, or for scripts." },
-  { value: "public", label: "Public", description: "Anyone with the address. For apps with a sign-in of their own." },
+  { value: "login", label: "Require login", description: "Only people with an account here. The safe choice for most apps." },
+  { value: "password", label: "Password", description: "Anyone who knows the username and password that you set here." },
+  { value: "public", label: "Public", description: "Everyone. For websites, and apps with a sign-in of their own." },
 ];
 
 const EXPIRY = [
@@ -43,22 +45,40 @@ interface RoutePanelProps {
   /** Left out: a new one. */
   route?: ProxyRoute;
   settings: ProxySettings;
+  apps: AppsDomain | null;
   origin: string;
 }
 
+/** The choice, and what the address becomes. */
+function AddressLabel({ title, address }: { title: string; address?: string }) {
+  return (
+    <>
+      {title}
+      {address && <span className="block font-normal wrap-anywhere">{address}</span>}
+    </>
+  );
+}
+
 /** Adds a route or changes one, the name included. */
-export function RoutePanel({ open, onClose, route, settings, origin }: RoutePanelProps) {
+export function RoutePanel({ open, onClose, route, settings, apps, origin }: RoutePanelProps) {
   const oldName = route && (route.name || "/");
   const [name, setName] = useState(oldName ?? "");
   const [backend, setBackend] = useState(route?.backend ?? "");
+  const [ownAddress, setOwnAddress] = useState(route?.own_address ?? apps !== null);
+  const [keepPrefix, setKeepPrefix] = useState(route?.keep_prefix ?? false);
   const [access, setAccess] = useState<Access>(route?.access ?? settings.access);
   const { run, pending } = useServerAction();
   const plainName = name.trim().replaceAll("/", "");
+  /** The route on /, which has no name. */
+  const isRoot = name.trim() === "/";
+  const exampleName = plainName || "shop";
   // An old address on / cannot send people on: everything is below it.
-  const canRedirect = route !== undefined && route.name !== "" && plainName !== route.name;
+  const moves = route !== undefined && ownAddress !== route.own_address;
+  const canRedirect = route !== undefined && route.name !== "" && plainName !== route.name && !moves;
+  const oldAddress = route && getRouteAddress(origin, apps, route);
 
   return (
-    <SidePanel open={open} onOpenChange={onClose} title={route ? `Edit /${route.name}` : "Add route"}>
+    <SidePanel open={open} onOpenChange={onClose} title={route ? `Edit ${getRouteLabel(apps, route)}` : "Add route"}>
       <Form
         schema={routeSchema}
         action={async (form) => {
@@ -72,24 +92,71 @@ export function RoutePanel({ open, onClose, route, settings, origin }: RoutePane
         }}
         className="space-y-4"
       >
-        <FormField name="name" label="Name" hint={plainName ? `${origin}/${plainName}/` : "Such as shop. Enter / for the address without a name."}>
+        <FormField name="name" label="App name" hint={ownAddress ? "Becomes part of the web address. Small letters, numbers and dashes." : "Becomes part of the web address. Enter / for the address without a name."}>
           <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="shop" autoCapitalize="none" autoComplete="off" spellCheck={false} />
         </FormField>
         {canRedirect && (
-          <Choice type="checkbox" name="redirect" value="true" defaultChecked label="Redirect the old address" description={`/${route.name}/ leads to the new name.`} />
+          <Choice type="checkbox" name="redirect" value="true" defaultChecked label="Redirect the old address" description={`${oldAddress} leads to the new name.`} />
         )}
         <FormField
           name="backend"
-          label="Backend"
-          hint="Where the app runs: a port, localhost:4001, or http://192.168.1.20:8080"
+          label="Where the app runs"
+          hint="On this server: just its port, such as 4001. On another device: 192.168.1.20:8080"
           labelAction={
-            <Button variant="link" size="xs" loading={pending} disabled={!backend.trim()} onClick={() => run(() => testBackend(backend), "It answers")}>
-              Test backend
+            <Button variant="link" size="xs" loading={pending} disabled={!backend.trim()} onClick={() => run(() => testBackend(backend), "Connected. The app answers")}>
+              Test connection
             </Button>
           }
         >
-          <Input value={backend} onChange={(event) => setBackend(event.target.value)} placeholder="localhost:4001" autoCapitalize="none" autoComplete="off" spellCheck={false} />
+          <Input value={backend} onChange={(event) => setBackend(event.target.value)} placeholder="4001" autoCapitalize="none" autoComplete="off" spellCheck={false} />
         </FormField>
+        <fieldset className="space-y-2">
+          <legend className="mb-2 font-medium">Web address</legend>
+          <Choice
+            type="radio"
+            name="ownAddress"
+            value="false"
+            checked={!ownAddress}
+            onChange={() => setOwnAddress(false)}
+            label={<AddressLabel title="Shared address" address={getRouteAddress(origin, apps, { name: isRoot ? "" : exampleName, own_address: false })} />}
+            description="Only for apps that can run under a path, such as /shop."
+          />
+          {!ownAddress && !isRoot && (
+            <div className="pl-6">
+              <Choice
+                type="checkbox"
+                name="keepPrefix"
+                value="true"
+                checked={keepPrefix}
+                onChange={(event) => setKeepPrefix(event.target.checked)}
+                label={`My app has a base path set to /${exampleName}`}
+                description="Turn on if you set this in the app, such as basePath in Next.js. Otherwise leave it off."
+              />
+            </div>
+          )}
+          <Choice
+            type="radio"
+            name="ownAddress"
+            value="true"
+            checked={ownAddress}
+            onChange={() => setOwnAddress(true)}
+            disabled={!apps}
+            label={<AddressLabel title="Its own address" address={apps ? `https://${getAppHost(apps, exampleName)}/` : undefined} />}
+            description={apps ? "Recommended. Works with almost any app, without changing it." : "Works with almost any app. Needs your own domain, set up once."}
+          />
+          {!apps && (
+            <Link href="/dashboard/platform/server" className="inline-block underline underline-offset-4">
+              Set up a domain
+            </Link>
+          )}
+          <Disclosure title="Not sure which one?">
+            <p>
+              {apps ? "Pick its own address." : "Without a domain, start with the shared address."} If an app opens without colors or pictures, or its buttons do nothing,
+              it cannot run under a path and needs its own address.
+            </p>
+          </Disclosure>
+        </fieldset>
+        {moves && <Callout variant="warning">{oldAddress} stops working when you save.</Callout>}
         <fieldset className="space-y-2">
           <legend className="mb-2 font-medium">Who can open it</legend>
           {ACCESS_CHOICES.map(({ value, ...choice }) => (
@@ -126,14 +193,6 @@ export function RoutePanel({ open, onClose, route, settings, origin }: RoutePane
             <FormField name="timeout" label="Longest wait for the app (seconds)">
               <Input inputMode="numeric" defaultValue={route?.timeout ?? undefined} placeholder={String(settings.timeout)} />
             </FormField>
-            <Choice
-              type="checkbox"
-              name="keepPrefix"
-              value="true"
-              defaultChecked={route?.keep_prefix}
-              label="Send the name along"
-              description="For an app that is set up to run below this name, such as with basePath."
-            />
           </div>
         </Disclosure>
         <ModalActions>

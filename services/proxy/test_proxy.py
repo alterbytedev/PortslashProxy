@@ -62,10 +62,19 @@ class Quiet(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
+def workers() -> set[str]:
+    """The workers of our Nginx that still take visitors."""
+    master = (FOLDER / "pid").read_text().strip()
+    found = subprocess.run(["ps", "--ppid", master, "-o", "pid=,args="], capture_output=True, text=True).stdout.splitlines()
+    return {line.split()[0] for line in found if "shutting down" not in line}
+
+
 class Dashboard(Quiet):
     def do_GET(self):
         if self.path != "/portslash/api/gate":
             return self.reply(200, json.dumps({"dashboard": self.path, "cookie": self.headers.get("Cookie")}).encode())
+        if self.headers.get("RSC"):
+            return self.reply(307, Location=self.path)  # as Next.js does
         if SIGNED_IN in self.headers.get("Cookie", ""):
             return self.reply(204, X_Portslash_User="ann@example.com")
         return self.reply(401)
@@ -120,8 +129,13 @@ class ProxyTest(unittest.TestCase):
             store.handle({"action": "remove", "name": route["name"]})
 
     def do(self, action: str, **request) -> dict:
+        before = workers()
         done = store.handle({"action": action, **request})
-        time.sleep(0.25)  # Nginx starts its new workers in the background.
+        # Nginx starts its new workers in the background, and on a busy computer the old ones answer for a while.
+        until = time.monotonic() + 3
+        while before & workers() and time.monotonic() < until:
+            time.sleep(0.02)
+        time.sleep(0.25)
         return done
 
     def add(self, name: str = "shop", **request) -> dict:
@@ -197,6 +211,8 @@ class ProxyTest(unittest.TestCase):
         self.assertEqual(seen["headers"]["x-portslash-user"], "ann@example.com")
         self.assertEqual(self.get("/shop/a", "POST", "x=1", Cookie=SIGNED_IN)[2]["method"], "POST")
         self.assertEqual(self.get("/shop/own-401", Cookie=SIGNED_IN)[2], "mine")
+        # The app is a Next.js app too: what its links send is for the app, not for the gate.
+        self.assertEqual(self.get("/shop/a", Cookie=SIGNED_IN, RSC="1")[2]["headers"]["rsc"], "1")
 
     def test_login_covers_every_way_in(self):
         self.add(access="login")

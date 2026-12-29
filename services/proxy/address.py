@@ -1,6 +1,7 @@
 """How people reach this server: a domain, its IP address or a tunnel. The routes are the same with each of them."""
 
 import hashlib
+import http.client
 import ipaddress
 import os
 import re
@@ -9,6 +10,7 @@ import shlex
 import socket
 import subprocess
 import time
+import urllib.request
 from pathlib import Path
 
 from problem import Problem
@@ -20,6 +22,8 @@ NAME = re.compile(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z
 # The tests use other places.
 CERTIFICATES = Path(os.environ.get("PORTSLASH_CERTIFICATES", "/etc/letsencrypt/live"))
 CHALLENGES = Path(os.environ.get("PORTSLASH_CHALLENGES", "/var/lib/portslash/challenges"))
+# Only the tests ask somewhere else.
+APPS_URL = os.environ.get("PORTSLASH_APPS_URL", "https://{host}")
 CERTBOT = shlex.split(os.environ.get("PORTSLASH_CERTBOT", "certbot"))
 
 
@@ -59,6 +63,37 @@ def read(kind: object, value: object, https_port: int | None) -> dict:
 def split(url: str) -> tuple[str, int]:
     host, _, port = url.removeprefix("https://").rpartition(":") if re.search(r":[0-9]+$", url) else (url.removeprefix("https://"), "", "")
     return host, int(port or 443)
+
+
+def read_apps(kind: object, value: object, https_port: int | None) -> dict:
+    """`tunnel`: https is done before it comes here. `direct`: the names point to this server, and each app gets a certificate."""
+    if kind not in ("tunnel", "direct"):
+        raise Problem("Choose a tunnel or a public IP address.", "kind")
+    domain = str(value or "").strip().lower().removeprefix("https://").removeprefix("*.").removesuffix("/")
+    # With the longest name for an app in front, it still has to be a name.
+    if not NAME.fullmatch(f"{'a' * 40}.{domain}") or "." not in domain:
+        raise Problem("Enter a domain of your own, such as example.com.", "domain")
+    if kind == "direct" and https_port != 443:
+        raise Problem("Apps with a public IP address need port 443 of this server, which portslash does not have. Use a tunnel.", "kind")
+    return {"kind": kind, "domain": domain, "mark": secrets.token_hex(16)}
+
+
+def app_host(apps: dict, name: str) -> str:
+    return f"{name}.{apps['domain']}"
+
+
+def leads_here(apps: dict, name: str) -> bool:
+    """Whether the internet brings this name to this server. DNS cannot tell: behind Cloudflare, all names look the same."""
+    request = urllib.request.Request(f"{APPS_URL.format(host=app_host(apps, name))}/.portslash/here", headers={"User-Agent": "portslash"})
+    for pause in (0.3, 1, 0):  # Nginx starts its new workers in the background.
+        try:
+            with urllib.request.urlopen(request, timeout=6) as answer:
+                if answer.read(100).decode(errors="replace") == apps["mark"]:
+                    return True
+        except (OSError, ValueError, http.client.HTTPException):
+            pass
+        time.sleep(pause)
+    return False
 
 
 def certificate_of(domain: str) -> Path:

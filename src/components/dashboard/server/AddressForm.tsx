@@ -16,10 +16,10 @@ const FIELDS: Record<Kind, { label: string; placeholder: string; hint: string }>
   domain: {
     label: "Domain",
     placeholder: "apps.example.com",
-    hint: "First let it point to this server with an A record, and open ports 80 and 443. The certificate is from Let's Encrypt: by going on you accept its terms.",
+    hint: "First, where you manage the domain, add an A record with the public IP address of this server. Then open ports 80 and 443. The certificate is from Let's Encrypt: by going on you accept its terms.",
   },
-  ip: { label: "IP address of this server", placeholder: "192.168.1.10", hint: "Browsers warn once, because nobody can vouch for an IP address. The connection is encrypted." },
-  tunnel: { label: "Address that the tunnel gave you", placeholder: "https://name.example.net", hint: "Test it before you save." },
+  ip: { label: "IP address of this server", placeholder: "192.168.1.10", hint: "Browsers show a warning the first time. That is normal for an IP address, and the connection is encrypted." },
+  tunnel: { label: "Address the tunnel gave you", placeholder: "https://name.example.net", hint: "Start the tunnel first, then paste its address here and test it." },
 };
 
 interface AddressFormProps {
@@ -88,11 +88,11 @@ export function AddressForm({ address, settings, ip, save, test, onUnchanged, su
     >
       <fieldset className="space-y-2">
         <legend className="sr-only">How people reach this server</legend>
-        <Choice type="radio" name="kind" value="domain" checked={kind === "domain"} onChange={() => choose("domain")} label="I have a domain" description="It points to this server." />
+        <Choice type="radio" name="kind" value="domain" checked={kind === "domain"} onChange={() => choose("domain")} label="I have a domain" description="A name you rent, such as example.com, that points to this server." />
         {settings.https_port && (
-          <Choice type="radio" name="kind" value="ip" checked={kind === "ip"} onChange={() => choose("ip")} label="Use the IP address" description="At home, in the office, or a server with a public address." />
+          <Choice type="radio" name="kind" value="ip" checked={kind === "ip"} onChange={() => choose("ip")} label="Use the IP address" description="The number of this server on the network. The quickest at home or in the office." />
         )}
-        <Choice type="radio" name="kind" value="tunnel" checked={kind === "tunnel"} onChange={() => choose("tunnel")} label="Use a tunnel" description="Without a public IP address. Such as Tailscale Funnel or Cloudflare." />
+        <Choice type="radio" name="kind" value="tunnel" checked={kind === "tunnel"} onChange={() => choose("tunnel")} label="Use a tunnel" description="A private line from the internet to this server, through a service such as Tailscale or Cloudflare. No public IP address or open ports needed." />
       </fieldset>
       {kind === "tunnel" && <TunnelHelp port={settings.tunnel_port} />}
       <FormField
@@ -124,7 +124,7 @@ function TunnelHelp({ port }: { port: number }) {
 
   return (
     <div className="space-y-3 rounded-md border border-border p-3">
-      <FormField id="tunnel" label="Tunnel" hint={`Needs: ${tunnel.needs}`}>
+      <FormField id="tunnel" label="Which tunnel" hint={`You need: ${tunnel.needs}`}>
         <NativeSelect id="tunnel" value={name} onChange={(event) => setName(event.target.value)}>
           {TUNNELS.map((one) => (
             <NativeSelectOption key={one.name} value={one.name}>
@@ -136,7 +136,7 @@ function TunnelHelp({ port }: { port: number }) {
       <p>
         {tunnel.steps(port)}{" "}
         <Link href={tunnel.guide} target="_blank" rel="noreferrer" className="underline underline-offset-4">
-          Its guide
+          Open its guide
         </Link>
       </p>
       {command && (

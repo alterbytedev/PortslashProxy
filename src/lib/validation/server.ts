@@ -11,6 +11,15 @@ export const addressSchema = z.object({
 });
 export type AddressForm = z.output<typeof addressSchema>;
 
+export const APPS_KINDS = ["tunnel", "direct"] as const;
+
+/** The domain for apps with an address of their own. */
+export const appsSchema = z.object({
+  appsKind: z.enum(APPS_KINDS, "Choose how the domain leads here"),
+  domain: z.string().trim().min(1, "Enter your domain, such as example.com").max(250),
+});
+export type AppsForm = z.output<typeof appsSchema>;
+
 const access = z.enum(ACCESS, "Choose who can open new routes").refine((value) => value !== "password", "A password is chosen for each route");
 
 /** What a route has when it says nothing else. */

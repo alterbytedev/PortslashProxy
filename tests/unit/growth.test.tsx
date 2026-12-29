@@ -99,6 +99,7 @@ const SMALL = [
   "apiFetch", "apiFetchList", "uploadFile", "downloadCsv", "explainError", "addBreadcrumb", "reportBrowserError", "buildErrorReport",
   "toDay", "addDays", "addMonths", "getWeeks", "formatDate", "formatDateTime", "formatAgo", "daysFromNow", "formatBytes",
   "getFileKind", "isAccepted", "fieldError", "ownPath", "isAllowed", "isAdminRole", "cn", "connectPrompt", "runAction",
+  "getRouteAddress", "getRouteLabel",
   // At most 200 letters, or there is no code that large.
   "createQr",
 ];

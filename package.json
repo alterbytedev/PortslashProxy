@@ -29,7 +29,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "e2e:smoke": "playwright test auth --trace off",
-    "test:proxy": "python3 services/proxy/test_proxy.py && python3 services/proxy/test_address.py",
+    "test:proxy": "python3 services/proxy/test_proxy.py && python3 services/proxy/test_address.py && python3 services/proxy/test_apps.py",
     "compare": "tsx scripts/compare.ts",
     "speed": "npm run build:app && vitest run --config vitest.speed.config.ts",
     "generate:spec": "tsx scripts/generate-spec.ts",

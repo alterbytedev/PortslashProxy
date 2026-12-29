@@ -45,6 +45,8 @@ export interface ProxyRoute {
   access: "login" | "password" | "public";
   password: { user: string } | null;
   keep_prefix: boolean;
+  /** On `https://name.<domain for apps>/`, and not below a path. */
+  own_address: boolean;
   enabled: boolean;
   /** Null: the setting for all routes. */
   max_upload_mb: number | null;
@@ -63,6 +65,13 @@ export interface ProxySettings {
   tunnel_port: number;
   /** Null: only a tunnel leads here. */
   https_port: number | null;
+}
+
+/** The domain below which an app can have an address of its own. */
+export interface AppsDomain {
+  /** `direct`: the names point to this server. */
+  kind: "tunnel" | "direct";
+  domain: string;
 }
 
 /** How people reach this server. */

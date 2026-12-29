@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { siteConfig } from "@/config/site";
 import { parseForm, type ActionResult } from "@/lib/forms";
-import { addressSchema, backupSchema, defaultsSchema, emailConfigSchema } from "@/lib/validation/server";
+import { addressSchema, appsSchema, backupSchema, defaultsSchema, emailConfigSchema } from "@/lib/validation/server";
 import { showRules, withActionPermission } from "./action-helpers";
 import { sendEmail } from "./email";
 import * as addresses from "./services/address.service";
@@ -27,6 +27,38 @@ export async function saveAddress(formData: FormData): Promise<ActionResult<addr
 
 export async function testAddress(address: string): Promise<ActionResult> {
   return withActionPermission(["platform:site"], () => showRules(() => addresses.testAddress(String(address))));
+}
+
+const NOT_YET = "Saved. Names below this domain do not lead to this server yet: follow the steps, then test it.";
+
+/** The domain for apps with an address of their own. The answer has a warning when it does not lead here yet. */
+export async function saveApps(formData: FormData): Promise<ActionResult<string | null>> {
+  return withActionPermission(["platform:site"], (actor) =>
+    showRules(async () => {
+      const parsed = parseForm(appsSchema, formData);
+      if (!parsed.success) return parsed;
+      await proxy.saveApps(parsed.data);
+      await logSecurity("site.changed", actor, { detail: `Domain for apps: ${parsed.data.domain}` });
+      revalidatePath("/dashboard", "layout");
+      return { success: true, data: (await proxy.testApps()) ? null : NOT_YET };
+    })
+  );
+}
+
+export async function removeApps(): Promise<ActionResult> {
+  return withActionPermission(["platform:site"], (actor) =>
+    showRules(async () => {
+      await proxy.saveApps();
+      await logSecurity("site.changed", actor, { detail: "Domain for apps: removed" });
+      revalidatePath("/dashboard", "layout");
+    })
+  );
+}
+
+export async function testApps(): Promise<ActionResult> {
+  return withActionPermission(["platform:site"], () =>
+    showRules(async () => ((await proxy.testApps()) ? { success: true } : { error: "Names below this domain do not lead to this server. A new DNS record can take a few minutes." }))
+  );
 }
 
 export async function saveDefaults(formData: FormData): Promise<ActionResult> {

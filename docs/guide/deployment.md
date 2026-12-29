@@ -27,7 +27,7 @@ account, the address, and who can open new apps. Everything in it can be changed
 
 ## The address
 
-Under **Settings > Server**, or in the wizard. Your routes stay the same with each of them.
+Under **Settings > Server > Main address**, or in the wizard. Your routes stay the same with each of them.
 
 | Choice | You do |
 | --- | --- |
@@ -36,6 +36,35 @@ Under **Settings > Server**, or in the wizard. Your routes stay the same with ea
 | A tunnel, such as Tailscale Funnel or Cloudflare | Run the command that is shown, and fill in the address it gives you |
 
 A new address has to be opened within two minutes, or the old one comes back. So a mistake cannot lock you out.
+
+## Apps with an address of their own
+
+For apps that do not work below a path. [Which address suits your apps](../../README.md#which-address-suits-your-apps) says when
+you need it. Under **Settings > Server > Domain for apps**, once:
+
+| Way | You do |
+| --- | --- |
+| Cloudflare Tunnel | Put the domain on Cloudflare and run the commands that are shown. No public IP address needed |
+| Public IP address | Point an `A` record `*.example.com` to the server, and open ports 80 and 443. portslash needs port 443 for this |
+
+The last command of the tunnel has to keep running. As a service, with `/etc/cloudflared/config.yml`:
+
+```yaml
+tunnel: portslash
+credentials-file: /etc/cloudflared/portslash.json   # copy of the file that "tunnel create" made
+ingress:
+  - hostname: "*.example.com"
+    service: http://localhost:8080
+  - service: http_status:404
+```
+
+```bash
+sudo cloudflared service install
+```
+
+- **A name that you use already**, such as `blog.example.com`, keeps leading to where it did. portslash warns when a route has such a name.
+- **`cert.pem` in `~/.cloudflared`** can change the tunnels and DNS of the domain. The service does not need it: delete it when the setup is done.
+- **Two levels**, such as `a.b.example.com`, have no certificate at Cloudflare.
 
 ## What is where
 

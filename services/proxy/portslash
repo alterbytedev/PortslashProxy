@@ -44,6 +44,9 @@ def add_options(command: argparse.ArgumentParser) -> None:
     access.add_argument("--login", action="store_const", const="login", dest="access", help="visitors sign in with a dashboard account")
     access.add_argument("--public", action="store_const", const="public", dest="access", help="anyone can open it")
     access.add_argument("--password", metavar="USER", dest="user", help="one username and password; asks for the password")
+    place = command.add_mutually_exclusive_group()
+    place.add_argument("--own-address", action="store_true", default=None, dest="own_address", help="https://name.example.com, for an app that has to be on /; see apps-domain")
+    place.add_argument("--below-path", action="store_false", default=None, dest="own_address", help="/name/ on the shared address (default)")
     prefix = command.add_mutually_exclusive_group()
     prefix.add_argument("--keep-prefix", action="store_true", default=None, dest="keep_prefix", help="the app knows its own /name (basePath)")
     prefix.add_argument("--strip-prefix", action="store_false", default=None, dest="keep_prefix", help="the app thinks it is on / (default)")
@@ -78,6 +81,10 @@ def make_parser() -> argparse.ArgumentParser:
     place = commands.add_parser("address", help="change how people reach this server: portslash address domain apps.example.com")
     place.add_argument("kind", choices=address.KINDS)
     place.add_argument("address")
+    apps = commands.add_parser("apps-domain", help="the domain for apps with an address of their own: portslash apps-domain example.com")
+    apps.add_argument("domain", nargs="?", help="leave out to see the one there is")
+    apps.add_argument("--direct", action="store_const", const="direct", default="tunnel", dest="kind", help="*.example.com points to this server; without it, a tunnel brings it here")
+    apps.add_argument("--remove", action="store_true")
     start = commands.add_parser("install", help="for setup.sh: the ports, once")
     for port in ("https_port", "tunnel_port", "dashboard_port"):
         start.add_argument(port, type=int)
@@ -96,8 +103,26 @@ def make_request(options: argparse.Namespace) -> dict:
     return request
 
 
+def show_address(route: dict, apps: dict | None) -> str:
+    if route["own_address"] and apps:
+        return f"https://{address.app_host(apps, route['name'])}/"
+    return f"/{route['name']}/" if route["name"] else "/"
+
+
+def show_apps_domain(options: argparse.Namespace) -> None:
+    if options.domain or options.remove:
+        store.handle({"action": "apps", "domain": None if options.remove else options.domain, "kind": options.kind})
+    apps = store.handle({"action": "list"})["apps"]
+    if not apps:
+        print("No domain for apps. Choose one: portslash apps-domain example.com")
+        return
+    works = store.handle({"action": "test-apps"})["works"]
+    print(f"https://<name>.{apps['domain']}/ ({apps['kind']}): {'leads here' if works else 'does not lead to this server yet'}")
+
+
 def show_list(as_json: bool) -> None:
-    routes, up = store.handle({"action": "list"})["routes"], store.handle({"action": "status"})["up"]
+    told, up = store.handle({"action": "list"}), store.handle({"action": "status"})["up"]
+    routes = told["routes"]
     if as_json:
         print(json.dumps([{**route, "up": up[route["name"]]} for route in routes], indent=2))
         return
@@ -109,7 +134,7 @@ def show_list(as_json: bool) -> None:
         state = "off" if not route["enabled"] else "up" if up[route["name"]] else "backend down"
         if route["enabled"] and route["expires_at"]:
             state += f", closes in {show_time(route['expires_at'] - time.time())}"
-        rows.append((f"/{route['name']}/" if route["name"] else "/", route["backend"], route["access"], state))
+        rows.append((show_address(route, told["apps"]), route["backend"], route["access"], state))
     widths = [max(len(row[i]) for row in rows) for i in range(3)]
     for row in rows:
         print("  ".join([*(cell.ljust(width) for cell, width in zip(row, widths)), row[3]]))
@@ -152,6 +177,8 @@ def run_other(options: argparse.Namespace) -> bool:
         sys.exit(reset_admin(options.email))
     elif options.action == "address":
         print(f"Done: {store.handle({**vars(options), 'sure': True})['url']}")
+    elif options.action == "apps-domain":
+        show_apps_domain(options)
     elif options.action == "install":
         store.handle({**vars(options), "action": "settings"})
     else:
@@ -176,7 +203,8 @@ def main() -> None:
         print(f"Note: {warning}")
     if options.action != "tick":
         route = done["route"]
-        print(f"Removed /{route['name']}" if options.action == "remove" else f"Done: /{route['name']}  ->  {route['backend']} ({route['access']}{'' if route['enabled'] else ', off'})")
+        shown = show_address(route, store.handle({"action": "list"})["apps"]) if route["own_address"] else f"/{route['name']}"
+        print(f"Removed {shown}" if options.action == "remove" else f"Done: {shown}  ->  {route['backend']} ({route['access']}{'' if route['enabled'] else ', off'})")
 
 
 main()

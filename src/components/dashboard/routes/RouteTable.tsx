@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { EllipsisVertical, Plus, Waypoints } from "lucide-react";
+import { CircleQuestionMark, EllipsisVertical, Plus, Waypoints } from "lucide-react";
 import { toast } from "sonner";
 import {
   Button,
@@ -14,29 +14,38 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   EmptyState,
+  SidePanel,
   Status,
   type DataTableColumn,
 } from "@/components/ui";
 import { useServerAction } from "@/hooks";
 import { apiFetch } from "@/lib/api";
 import { removeRoute, setRouteEnabled } from "@/lib/server/route-actions";
-import type { ProxyRoute, ProxySettings } from "@/lib/types";
+import { getRouteAddress, getRouteLabel } from "@/lib/route-address";
+import type { AppsDomain, ProxyRoute, ProxySettings } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
+import { RouteGuide } from "./RouteGuide";
 import { RoutePanel } from "./RoutePanel";
 
 const ACCESS_LABELS = { login: "Require login", password: "Password", public: "Public" };
 
-export const getAddress = (origin: string, name: string) => `${origin}/${name && `${name}/`}`;
-
 function RouteStatus({ route, up }: { route: ProxyRoute; up: boolean | undefined }) {
   if (!route.enabled) return <Status tone="neutral">Off</Status>;
   if (up === undefined) return <Status tone="neutral">Checking</Status>;
-  return up ? <Status tone="success">Up</Status> : <Status tone="destructive">Not answering</Status>;
+  return up ? <Status tone="success">Up</Status> : <Status tone="destructive">App not responding</Status>;
 }
 
-export function RouteTable({ routes, settings, origin }: { routes: ProxyRoute[]; settings: ProxySettings; origin: string }) {
+interface RouteTableProps {
+  routes: ProxyRoute[];
+  settings: ProxySettings;
+  apps: AppsDomain | null;
+  origin: string;
+}
+
+export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) {
   const [panel, setPanel] = useState<{ open: boolean; route?: ProxyRoute; count: number }>({ open: false, count: 0 });
   const [removing, setRemoving] = useState<ProxyRoute>();
+  const [showsGuide, setShowsGuide] = useState(false);
   const [asksToRemove, setAsksToRemove] = useState(false);
   const { run, pending } = useServerAction();
   const { data: status } = useQuery({
@@ -52,23 +61,23 @@ export function RouteTable({ routes, settings, origin }: { routes: ProxyRoute[];
   const columns: DataTableColumn<ProxyRoute>[] = [
     {
       key: "name",
-      header: "Name",
+      header: "Address",
       mobile: "title",
       className: "font-medium",
-      sortValue: ({ name }) => name,
+      sortValue: (route) => getRouteLabel(apps, route),
       cell: (route) => (
         <span className="inline-flex max-w-full items-center gap-1">
-          <a href={getAddress(origin, route.name)} target="_blank" rel="noopener" className="truncate underline-offset-4 hover:underline">
-            /{route.name}
+          <a href={getRouteAddress(origin, apps, route)} target="_blank" rel="noopener" className="truncate underline-offset-4 hover:underline">
+            {getRouteLabel(apps, route)}
           </a>
-          <CopyButton text={getAddress(origin, route.name)} variant="ghost" size="icon-xs" aria-label={`Copy the address of /${route.name}`} />
+          <CopyButton text={getRouteAddress(origin, apps, route)} variant="ghost" size="icon-xs" aria-label={`Copy the address of ${getRouteLabel(apps, route)}`} />
         </span>
       ),
     },
-    { key: "backend", header: "Backend", mobile: "subtitle", sortValue: ({ backend }) => backend, cell: ({ backend }) => backend },
+    { key: "backend", header: "Runs at", mobile: "subtitle", sortValue: ({ backend }) => backend, cell: ({ backend }) => backend },
     {
       key: "access",
-      header: "Access",
+      header: "Who can open it",
       mobile: "end-subtitle",
       sortValue: ({ access }) => access,
       cell: ({ access, expires_at }) => (
@@ -84,31 +93,37 @@ export function RouteTable({ routes, settings, origin }: { routes: ProxyRoute[];
   return (
     <>
       {routes.length === 0 ? (
-        <EmptyState
-          icon={Waypoints}
-          title="No routes yet"
-          description={`Give an app on this server or your network an address, such as ${origin}/shop/`}
-          action={<Button onClick={() => edit()}><Plus /> Add route</Button>}
-        />
+        <div className="space-y-6">
+          <EmptyState
+            icon={Waypoints}
+            title="No routes yet"
+            description="A route gives an app on this server or your network a web address. You need a name for it, and the port it runs on."
+            action={<Button onClick={() => edit()}><Plus /> Add route</Button>}
+          />
+          <RouteGuide apps={apps} origin={origin} />
+        </div>
       ) : (
         <div className="space-y-4">
-          <Button onClick={() => edit()}><Plus /> Add route</Button>
+          <div className="flex gap-2">
+            <Button onClick={() => edit()}><Plus /> Add route</Button>
+            <Button variant="outline" onClick={() => setShowsGuide(true)}><CircleQuestionMark /> How it works</Button>
+          </div>
           <DataTable
             columns={columns}
             data={routes}
             getRowId={({ name }) => name || "/"}
-            searchText={({ name, backend }) => `/${name} ${backend}`}
+            searchText={(route) => `/${route.name} ${getRouteLabel(apps, route)} ${route.backend}`}
             searchPlaceholder="Search routes"
             pageSize={25}
             actions={(route) => (
               <>
-                <Button variant="ghost" size="sm" aria-label={`Edit /${route.name}`} onClick={() => edit(route)}>
+                <Button variant="ghost" size="sm" aria-label={`Edit ${getRouteLabel(apps, route)}`} onClick={() => edit(route)}>
                   Edit
                 </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     render={(props) => (
-                      <Button variant="ghost" size="icon-sm" aria-label={`More for /${route.name}`} {...props}>
+                      <Button variant="ghost" size="icon-sm" aria-label={`More for ${getRouteLabel(apps, route)}`} {...props}>
                         <EllipsisVertical />
                       </Button>
                     )}
@@ -116,7 +131,7 @@ export function RouteTable({ routes, settings, origin }: { routes: ProxyRoute[];
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem
                       disabled={pending}
-                      onClick={() => run(() => setRouteEnabled(route.name, !route.enabled), `/${route.name} is ${route.enabled ? "off" : "on"}`)}
+                      onClick={() => run(() => setRouteEnabled(route.name, !route.enabled), `${getRouteLabel(apps, route)} is ${route.enabled ? "off" : "on"}`)}
                     >
                       {route.enabled ? "Turn off" : "Turn on"}
                     </DropdownMenuItem>
@@ -141,18 +156,22 @@ export function RouteTable({ routes, settings, origin }: { routes: ProxyRoute[];
         onClose={() => setPanel((current) => ({ ...current, open: false }))}
         route={panel.route}
         settings={settings}
+        apps={apps}
         origin={origin}
       />
+      <SidePanel open={showsGuide} onOpenChange={setShowsGuide} title="Routes explained">
+        <RouteGuide apps={apps} origin={origin} />
+      </SidePanel>
       <ConfirmDialog
         open={asksToRemove}
         onOpenChange={setAsksToRemove}
-        title={`Delete /${removing?.name ?? ""}`}
-        description={`${getAddress(origin, removing?.name ?? "")} stops working at once. The app itself is left alone. To keep the settings, turn the route off instead.`}
+        title={`Delete ${removing ? getRouteLabel(apps, removing) : ""}`}
+        description={`${removing ? getRouteAddress(origin, apps, removing) : ""} stops working at once. The app itself is left alone. To keep the settings, turn the route off instead.`}
         confirmLabel="Delete"
         variant="destructive"
         onConfirm={async () => {
           const result = removing && (await removeRoute(removing.name));
-          if (!result?.error) toast.success(`/${removing?.name} deleted`);
+          if (!result?.error) toast.success(`${removing ? getRouteLabel(apps, removing) : "Route"} deleted`);
           return result;
         }}
       />

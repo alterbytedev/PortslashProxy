@@ -3,8 +3,8 @@ import "server-only";
 import { connect } from "node:net";
 import { env } from "@/config/env";
 import { RuleError } from "@/lib/server/rules";
-import type { ProxyRoute, ProxySettings, ServerAddress } from "@/lib/types";
-import type { AddressForm, DefaultsForm } from "@/lib/validation/server";
+import type { AppsDomain, ProxyRoute, ProxySettings, ServerAddress } from "@/lib/types";
+import type { AddressForm, AppsForm, DefaultsForm } from "@/lib/validation/server";
 import type { RouteForm } from "@/lib/validation/route";
 
 /** Nginx tests its settings and reloads before the answer comes, and a first certificate takes a while. */
@@ -16,6 +16,7 @@ const FIELDS: Readonly<Record<string, string>> = {
   max_upload_mb: "maxUploadMb",
   expires_in: "expires",
   keep_prefix: "keepPrefix",
+  own_address: "ownAddress",
 };
 
 /** portslash-ctl does not run, or this dashboard may not use it. */
@@ -47,6 +48,8 @@ export function listRoutes() {
     routes: ProxyRoute[];
     settings: ProxySettings;
     address: ServerAddress | null;
+    /** Null: every app is below a path. */
+    apps: AppsDomain | null;
     /** Until when someone has to open the new address, as Unix counts. */
     pending_until: number | null;
   }>({ action: "list" });
@@ -71,6 +74,7 @@ export function saveRoute(form: RouteForm, oldName?: string) {
     // Without a password, the proxy keeps the one there is, or says that it needs one.
     ...(form.access === "password" && { password: { user: form.user ?? "", ...(form.password && { password: form.password }) } }),
     keep_prefix: form.keepPrefix,
+    own_address: form.ownAddress,
     max_upload_mb: form.maxUploadMb ?? null,
     timeout: form.timeout ?? null,
     ...(form.expires !== "keep" && { expires_in: form.expires === "never" ? null : Number(form.expires) }),
@@ -92,6 +96,16 @@ export function removeRoute(name: string) {
 
 export function saveDefaults({ access, maxUploadMb, timeout }: Partial<DefaultsForm>) {
   return ask<Changed>({ action: "settings", access, max_upload_mb: maxUploadMb, timeout });
+}
+
+/** Without a form, the domain goes away. */
+export async function saveApps(form?: AppsForm) {
+  await ask({ action: "apps", domain: form?.domain ?? null, kind: form?.appsKind });
+}
+
+/** Whether names below the domain for apps lead to this server. */
+export async function testApps() {
+  return (await ask<{ works: boolean }>({ action: "test-apps" })).works;
 }
 
 /** The new address goes away after two minutes, unless `confirmAddress` gets the token. Null: nothing changed. */

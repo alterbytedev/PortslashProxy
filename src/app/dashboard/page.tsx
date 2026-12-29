@@ -23,16 +23,16 @@ export default async function RoutesPage() {
     <Page
       width={canManage ? "full" : "regular"}
       title={canManage ? "Routes" : "Apps"}
-      description={canManage ? "Every app behind this address, and who can open it." : "What you can open here."}
+      description={canManage ? "Give each app a web address, and choose who can open it." : "What you can open here."}
     >
       {!list ? (
         <Callout variant="destructive">
           {canManage ? "The proxy service does not answer. On the server, look at: systemctl status portslash-ctl.socket" : "The list is not available now. Try again in a moment."}
         </Callout>
       ) : canManage ? (
-        <RouteTable routes={list.routes} settings={list.settings} origin={origin} />
+        <RouteTable routes={list.routes} settings={list.settings} apps={list.apps} origin={origin} />
       ) : (
-        <AppList names={list.routes.filter(({ enabled }) => enabled).map(({ name }) => name)} origin={origin} />
+        <AppList routes={list.routes.filter(({ enabled }) => enabled)} apps={list.apps} origin={origin} />
       )}
     </Page>
   );

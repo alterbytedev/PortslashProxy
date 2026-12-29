@@ -12,7 +12,7 @@ import { firstAdminSchema } from "@/lib/validation/user";
 
 const STEPS = [
   { id: "account", label: "Admin account", title: "Make your admin account", text: "You sign in with it to manage everything here." },
-  { id: "address", label: "Address", title: "How do people reach this server?", text: "Your apps and this dashboard share one address." },
+  { id: "address", label: "Address", title: "How do people reach this server?", text: "Your apps and this dashboard share this address. You can change it later." },
   { id: "security", label: "Security", title: "Who can open your apps?", text: "You can choose something else for every route." },
 ] as const;
 

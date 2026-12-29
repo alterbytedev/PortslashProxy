@@ -26,7 +26,7 @@ export function AddressSettings({ address, settings, ip }: { address: ServerAddr
   }, [news, router, pathname]);
 
   return (
-    <SettingsSection title="Address" description="How people reach your apps and this dashboard. Routes stay the same with another one.">
+    <SettingsSection title="Main address" description="Where people find this dashboard, and every app on the shared address. Your routes stay when you change it.">
       <SettingsBody>
         <AddressForm
           address={address}

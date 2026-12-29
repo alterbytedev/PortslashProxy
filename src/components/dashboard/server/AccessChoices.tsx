@@ -12,9 +12,9 @@ export function AccessChoices({ defaultValue }: { defaultValue: ProxySettings["a
         value="login"
         defaultChecked={defaultValue !== "public"}
         label="Require login"
-        description="Only people with an account here. For apps without a sign-in of their own."
+        description="Only people with an account here. The safe choice for most apps."
       />
-      <Choice type="radio" name="access" value="public" defaultChecked={defaultValue === "public"} label="Public" description="Anyone with the address." />
+      <Choice type="radio" name="access" value="public" defaultChecked={defaultValue === "public"} label="Public" description="Everyone. For websites, and apps with a sign-in of their own." />
     </fieldset>
   );
 }

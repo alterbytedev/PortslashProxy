@@ -50,7 +50,7 @@ def cookie_maps() -> str:
 def proxy(route: dict) -> str:
     """How a request reaches the backend, whatever its address in the browser is."""
     prefix = f"/{route['name']}/" if route["name"] else "/"
-    strip = bool(route["name"]) and not route["keep_prefix"]
+    strip = bool(route["name"]) and not route["keep_prefix"] and not route["own_address"]
     lines = [f"proxy_pass {route['scheme']}://{route['address']}:{route['port']}{'/' if strip else ''};"]
     if route["scheme"] == "https":
         lines += ["proxy_ssl_server_name on;", f"proxy_ssl_name {route['host'].strip('[]')};"]
@@ -68,13 +68,18 @@ def proxy(route: dict) -> str:
             f"proxy_cookie_path ~^({prefix[:-1]}(?:/.*)?)$ $1;",
             f"proxy_cookie_path / {prefix};",
         ]
+    if route["own_address"]:
+        # An app that thinks it is on its own port sends people there.
+        lines += [f"proxy_redirect {route['scheme']}://{backend}/ /;" for backend in sorted({f"{route['address']}:{route['port']}", f"{route['host']}:{route['port']}"})]
+        lines += ["proxy_redirect http://$http_host/ /;"]
     return "\n".join(lines)
 
 
 def protection(route: dict, passwords: str) -> str:
     if route["access"] == "login":
+        gate = "/.portslash/gate" if route["own_address"] else f"/{RESERVED}/_gate"
         return (
-            f"auth_request /{RESERVED}/_gate;\nauth_request_set $portslash_user $upstream_http_x_portslash_user;\n"
+            f"auth_request {gate};\nauth_request_set $portslash_user $upstream_http_x_portslash_user;\n"
             "error_page 401 = @portslash_login;\nerror_page 500 = @portslash_login_down;\nerror_page 502 504 = @portslash_app_down;"
         )
     if route["access"] == "password":
@@ -87,6 +92,31 @@ def location(match: str, *body: str) -> str:
     return f"location {match} {{\n{indent(chr(10).join(part for part in body if part), 4)}\n}}"
 
 
+VARIABLES = 'set $portslash_user "";\nset $portslash_prefix "";\nset $portslash_authorization $http_authorization;'
+LOGIN_DOWN = location("@portslash_login_down", f'return 503 "{message("Sign-in is not available right now", "Try again in a moment.")}";')
+APP_DOWN = location("@portslash_app_down", f'return 502 "{message("This app is not answering", "It may be starting or turned off. Try again in a moment.")}";')
+
+
+def write_passing_on(headers: str) -> str:
+    """What every app gets along, and never gets."""
+    return (
+        "proxy_http_version 1.1;\nproxy_buffering off;\n"
+        # Else an app could ask for a service worker outside its own folder.
+        "proxy_hide_header Service-Worker-Allowed;\n"
+        # The dashboard cuts the tie with windows of others. With the same header, an app would stay connected to it.
+        "proxy_hide_header Cross-Origin-Opener-Policy;\n" + headers + "\n"
+        "proxy_set_header Cookie $portslash_cookie;\nproxy_set_header Authorization $portslash_authorization;\n"
+        "proxy_set_header X-Forwarded-Prefix $portslash_prefix;\nproxy_set_header X-Portslash-User $portslash_user;\n"
+        "error_page 502 504 = @portslash_app_down;"
+    )
+
+
+def write_limits(route: dict, settings: dict) -> str:
+    return f"client_max_body_size {route['max_upload_mb'] or settings['max_upload_mb']}m;\n" + "\n".join(
+        f"proxy_{way}_timeout {route['timeout'] or settings['timeout']}s;" for way in ("read", "send")
+    )
+
+
 def write_route(route: dict, settings: dict, passwords: str) -> str:
     name = route["name"]
     path = f"/{name}/" if name else "/"
@@ -96,10 +126,7 @@ def write_route(route: dict, settings: dict, passwords: str) -> str:
         parts = [location(f"= /{name}", "return 404;")] if name else []
         parts.append(location(f"^~ {path}" if name else "/", "return 404;"))
     else:
-        limits = f"client_max_body_size {route['max_upload_mb'] or settings['max_upload_mb']}m;\n" + "\n".join(
-            f"proxy_{way}_timeout {route['timeout'] or settings['timeout']}s;" for way in ("read", "send")
-        )
-        body = (protection(route, passwords), proxy(route), limits)
+        body = (protection(route, passwords), proxy(route), write_limits(route, settings))
         if not name:
             # A service worker on / would control the dashboard too.
             parts.append(location("/", "if ($http_service_worker) { return 403; }", *body))
@@ -123,6 +150,9 @@ def write_listeners(state: dict, folder: Path) -> str:
         ports.add(port)
         found = address.certificate_of(name)
         certificate = (found / "fullchain.pem", found / "privkey.pem")
+    elif state["address"] and state["apps"]:
+        # The dashboard can be below the domain for apps. Its own name wins from the one for all others.
+        name = f"{address.split(state['address']['url'])[0]} _"
     for port in sorted(ports):
         lines += [f"listen {port} ssl;"] + ([f"listen [::]:{port} ssl;"] if HAS_IPV6 else [])
     if ports:
@@ -130,14 +160,93 @@ def write_listeners(state: dict, folder: Path) -> str:
     return "\n".join([*lines, f"server_name {name};"])
 
 
-def write_plain_http(domain: str) -> str:
+def write_plain_http(domain: str, target: str | None = None) -> str:
     """Port 80 of our own domain: Let's Encrypt looks here, everyone else goes to https."""
     body = "\n".join([
         "listen 80;", *(["listen [::]:80;"] if HAS_IPV6 else []), f"server_name {domain};", "server_tokens off;",
         location("^~ /.well-known/acme-challenge/", f"root {address.CHALLENGES};", "default_type text/plain;"),
-        location("/", f"return 301 https://{domain}$request_uri;"),
+        location("/", f"return 301 https://{target or domain}$request_uri;"),
     ])
     return f"server {{\n{indent(body, 4)}\n}}\n"
+
+
+def ask_gate(path: str, target: str) -> str:
+    """Only the cookie and the host go along: Next.js answers a header such as `RSC` of an app with a redirect."""
+    return location(
+        f"= {path}", "internal;", f"proxy_pass {target};", "proxy_pass_request_body off;", "proxy_pass_request_headers off;",
+        'proxy_set_header Content-Length "";', "proxy_set_header Cookie $http_cookie;", "proxy_set_header Host $http_host;",
+        "proxy_connect_timeout 5s;", "proxy_read_timeout 10s;",
+    )
+
+
+def write_app_server(state: dict, host: str, *body: str) -> str:
+    """One name below the domain for apps."""
+    lines = [f"listen 127.0.0.1:{state['settings']['tunnel_port']};"]
+    if state["apps"]["kind"] == "direct":
+        found = address.certificate_of(host)
+        # A name that is no app has no certificate. It gets ours: a warning is better than the dashboard.
+        ours = (found / "fullchain.pem", found / "privkey.pem") if (found / "fullchain.pem").exists() else state["own_certificate"]
+        lines += ["listen 443 ssl;", *(["listen [::]:443 ssl;"] if HAS_IPV6 else []), f"ssl_certificate {ours[0]};", f"ssl_certificate_key {ours[1]};"]
+    text = "\n\n".join(part for part in [
+        "\n".join([*lines, f"server_name {host};", "server_tokens off;", "absolute_redirect off;", "default_type text/html;"]),
+        # A cookie of the sign-in only exists on https.
+        "if ($portslash_scheme = http) { return 308 https://$host$request_uri; }",
+        location("= /.portslash/here", "default_type text/plain;", f'return 200 "{state["apps"]["mark"]}";'),
+        *body,
+    ] if part)
+    return f"server {{\n{indent(text, 4)}\n}}\n"
+
+
+def write_app(state: dict, route: dict, passwords: str) -> str:
+    """An app on / of an address of its own: no prefix, and no dashboard."""
+    host = address.app_host(state["apps"], route["name"])
+    dashboard = f"http://127.0.0.1:{state['settings']['dashboard_port']}/{RESERVED}/api/app"
+    headers = HEADERS.replace("$portslash_client", "$portslash_app_client")
+    servers = []
+    if not route["enabled"]:
+        servers.append(write_app_server(state, host, location("/", "return 404;")))
+    else:
+        login = route["access"] == "login" and "\n\n".join([
+            ask_gate("/.portslash/gate", f"{dashboard}/gate"),
+            # A ticket is in this address for a moment.
+            location("^~ /.portslash/", "access_log off;", f"proxy_pass {dashboard}/;", headers),
+            location("@portslash_login", "if ($portslash_page) { return 302 /.portslash/start$request_uri; }", "return 401;"),
+            LOGIN_DOWN,
+        ])
+        servers.append(write_app_server(
+            state, host, VARIABLES, write_passing_on(headers), login or "", APP_DOWN,
+            location("/", protection(route, passwords), proxy(route), write_limits(route, state["settings"])),
+        ))
+    for old in route["old_names"]:
+        servers.append(write_app_server(state, address.app_host(state["apps"], old), location("/", f"return 307 https://{host}$request_uri;")))
+    return "\n".join(servers)
+
+
+def write_apps(state: dict, folder: Path, passwords: str) -> str:
+    """Every app with an address of its own, and an answer for the names that nobody has."""
+    apps = state["apps"]
+    if not apps:
+        return ""
+    state = {**state, "own_certificate": (folder / "tls/cert.pem", folder / "tls/key.pem")}
+    port80 = ""
+    if apps["kind"] == "direct":
+        port80 = write_plain_http(f"*.{apps['domain']}", "$host")
+    return "\n".join([
+        f"""
+# The last one in the list is who asked. What stands before it can be made up by the visitor.
+map $http_x_forwarded_for $portslash_last_address {{
+    default "";
+    "~([^,\\s]+)\\s*$" $1;
+}}
+map $server_port $portslash_app_client {{
+    default $remote_addr;
+    {state['settings']['tunnel_port']} $portslash_last_address;
+}}
+""",
+        *(write_app(state, route, passwords) for route in state["routes"] if route["own_address"]),
+        write_app_server(state, f"*.{apps['domain']}", location("/", "return 404;")),
+        port80,
+    ])
 
 
 def write_config(state: dict, folder: Path, ask_for: str | None = None) -> str:
@@ -150,26 +259,15 @@ def write_config(state: dict, folder: Path, ask_for: str | None = None) -> str:
     )
     server = "\n\n".join(part for part in [
         f"{write_listeners(state, folder)}\nserver_tokens off;\nabsolute_redirect off;\ndefault_type text/html;",
-        'set $portslash_user "";\nset $portslash_prefix "";\nset $portslash_authorization $http_authorization;',
-        "proxy_http_version 1.1;\nproxy_buffering off;\n"
-        # Else an app could ask for a service worker outside its own folder.
-        "proxy_hide_header Service-Worker-Allowed;\n"
-        # The dashboard cuts the tie with windows of others. With the same header, an app would stay connected to it.
-        "proxy_hide_header Cross-Origin-Opener-Policy;\n" + HEADERS + "\n"
-        "proxy_set_header Cookie $portslash_cookie;\nproxy_set_header Authorization $portslash_authorization;\n"
-        "proxy_set_header X-Forwarded-Prefix $portslash_prefix;\nproxy_set_header X-Portslash-User $portslash_user;\n"
-        "error_page 502 504 = @portslash_app_down;",
+        VARIABLES,
+        write_passing_on(HEADERS),
         location(f"= /{RESERVED}", f"proxy_pass {dashboard};", HEADERS),
         location(f"^~ /{RESERVED}/", f"proxy_pass {dashboard};", HEADERS),
-        location(
-            f"= /{RESERVED}/_gate", "internal;", f"proxy_pass {dashboard}/{RESERVED}/api/gate;", "proxy_pass_request_body off;",
-            'proxy_set_header Content-Length "";', "proxy_set_header Cookie $http_cookie;", "proxy_set_header Host $http_host;",
-            "proxy_connect_timeout 5s;", "proxy_read_timeout 10s;",
-        ),
+        ask_gate(f"/{RESERVED}/_gate", f"{dashboard}/{RESERVED}/api/gate"),
         location("@portslash_login", f"if ($portslash_page) {{ return 302 /{RESERVED}/open$request_uri; }}", "return 401;"),
-        location("@portslash_login_down", f'return 503 "{message("Sign-in is not available right now", "Try again in a moment.")}";'),
-        location("@portslash_app_down", f'return 502 "{message("This app is not answering", "It may be starting or turned off. Try again in a moment.")}";'),
-        *(write_route(route, settings, passwords) for route in state["routes"]),
+        LOGIN_DOWN,
+        APP_DOWN,
+        *(write_route(route, settings, passwords) for route in state["routes"] if not route["own_address"]),
         no_root,
     ] if part)
     current = state["address"]
@@ -201,4 +299,4 @@ map $server_port $portslash_scheme {{
 server {{
 {indent(server, 4)}
 }}
-{write_plain_http(domain) if domain else ""}"""
+{write_plain_http(domain) if domain else ""}{write_apps(state, folder, passwords)}"""

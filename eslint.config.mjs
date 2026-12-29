@@ -17,6 +17,7 @@ const forbiddenServerOnlyImports = [
   "@/lib/server/email",
   "@/lib/server/admin-account",
   "@/lib/server/server-id",
+  "@/lib/server/app-ticket",
   "@/lib/server/redact",
   "@/lib/server/report-error",
   "@/lib/server/stack-trace",

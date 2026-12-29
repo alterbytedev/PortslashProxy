@@ -46,7 +46,11 @@ def load() -> dict:
         return copy.deepcopy(routes.START)
     state = json.loads(STATE.read_text())
     # A setting that came later is not in an older file.
-    return {**copy.deepcopy(routes.START), **state, "settings": {**routes.START["settings"], **state["settings"]}}
+    return {
+        **copy.deepcopy(routes.START), **state,
+        "settings": {**routes.START["settings"], **state["settings"]},
+        "routes": [{**routes.ROUTE_START, **route} for route in state["routes"]],
+    }  # fmt: skip
 
 
 def give_to_nginx(path: Path) -> None:
@@ -75,7 +79,7 @@ def apply(state: dict, ask_for: str | None = None) -> None:
             replace(CONFIG, before, 0o644)
 
     used = write_passwords(state)
-    if state["settings"]["https_port"]:
+    if state["settings"]["https_port"] or (state["apps"] and state["apps"]["kind"] == "direct"):
         address.make_own_certificate(FOLDER / "tls")
     replace(CONFIG, nginx.write_config(state, FOLDER, ask_for), 0o644)
     try:
@@ -110,12 +114,33 @@ def tell_dashboard(url: str) -> None:
     subprocess.run(RESTART, check=True, capture_output=True, timeout=30)
 
 
+def ask_app_certificates(state: dict) -> None:
+    """Port 80 answers for the whole domain already, so this comes before the change: when it fails, nothing changed."""
+    if not state["apps"] or state["apps"]["kind"] != "direct":
+        return
+    for route in state["routes"]:
+        host = address.app_host(state["apps"], route["name"])
+        if route["own_address"] and not (address.certificate_of(host) / "fullchain.pem").exists():
+            address.check_name(host)
+            address.ask_certificate(host)
+
+
+def warn_when_elsewhere(state: dict, name: str) -> list[str]:
+    if address.leads_here(state["apps"], name):
+        return []
+    host = address.app_host(state["apps"], name)
+    return [f"https://{host}/ does not lead to this server. Does the tunnel or the DNS record *.{state['apps']['domain']} work, and is {host} not used for something else?"]
+
+
 def set_address(state: dict, request: dict) -> dict:
     """`sure`: from the terminal or the installation, where nobody can lock themselves out."""
     wanted = address.read(request.get("kind"), request.get("address"), state["settings"]["https_port"])
     if wanted == state["address"]:
         return {"url": wanted["url"], "token": None}
     new = copy.deepcopy(state)
+    host = address.split(wanted["url"])[0]
+    if state["apps"] and any(route["own_address"] and address.app_host(state["apps"], route["name"]) == host for route in state["routes"]):
+        raise Problem(f"An app has the address {host} already.", "address")
     if wanted["kind"] == "domain":
         domain, _ = address.split(wanted["url"])
         if not (address.certificate_of(domain) / "fullchain.pem").exists():
@@ -143,6 +168,7 @@ def read_only(action: object, request: dict) -> dict | None:
         pending = state["pending"] and state["pending"]["until"]
         return {
             "settings": state["settings"], "address": state["address"], "pending_until": pending,
+            "apps": state["apps"] and {key: state["apps"][key] for key in ("kind", "domain")},
             "routes": [routes.for_people(route) for route in state["routes"]],
         }  # fmt: skip
     if action == "status":
@@ -150,6 +176,10 @@ def read_only(action: object, request: dict) -> dict | None:
     if action == "test-backend":
         _, host, port = backends.parse(request.get("backend"))
         return {"up": backends.is_up(backends.look_up(host), port)}
+    if action == "test-apps":
+        apps = load()["apps"]
+        # A name that nobody has, so it is about the domain and not about one app.
+        return {"works": bool(apps) and address.leads_here(apps, f"test-{apps['mark'][:8]}")}
     if action == "export":
         return {"file": routes.show_all(load())}
     if action == "setup-check":
@@ -185,9 +215,13 @@ def handle(request: object) -> dict:
                 replace(STATE, json.dumps(state, indent=2) + "\n", 0o600)
             return {"confirmed": confirmed}
         new, route, warnings = routes.change(state, request)
+        if action in ("add", "edit", "rename", "import"):
+            ask_app_certificates(new)
         # The clock ticks every minute. Nginx only hears of it when something is different.
         if action != "tick" or new != state:
             apply(new)
         if new["address"] and new["address"] != state["address"]:
             tell_dashboard(new["address"]["url"])
+    if route and route["own_address"] and route["enabled"] and action != "remove" and new != state:
+        warnings += warn_when_elsewhere(new, route["name"])
     return {"route": route and routes.for_people(route), "warnings": warnings}

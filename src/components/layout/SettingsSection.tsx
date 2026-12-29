@@ -17,7 +17,7 @@ export function SettingsSection({ title, description, children }: SettingsSectio
         <h2 className="text-sm font-semibold">{title}</h2>
         {description && <p className="text-pretty text-muted-foreground">{description}</p>}
       </div>
-      <div className="divide-y divide-border rounded-lg border border-border">{children}</div>
+      <div className="min-w-0 divide-y divide-border rounded-lg border border-border">{children}</div>
     </section>
   );
 }

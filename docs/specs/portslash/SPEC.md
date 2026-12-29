@@ -43,6 +43,8 @@ localhost:4001        →  https://example.com/shop/
 5. Everything is in English: interface, scripts, CLI, errors, documents and code comments.
 6. A feature that adds a required field to the main form is refused.
 
+An app with an address of its own, on a domain for apps, has [its own spec](../own-address/SPEC.md).
+
 **Not goals:** load balancing, several servers, WAF, traffic charts, starting or stopping backends, TCP/UDP proxying, a free-form Nginx editor, managing tunnel software.
 
 ## 4. Main flows
@@ -199,7 +201,7 @@ It uses the dashboard session itself, which works because everything is on one a
 | **A proxied app misuses the admin's session.** Apps and dashboard share one address, so JavaScript of any app can send requests to `/portslash` as the signed-in admin. | The first change in a dashboard tab asks for the **password** again (not a passkey: an app could register one of its own). The proof stays in the memory of that tab, not in a cookie, so an app cannot use it. The dashboard also refuses to be framed or controlled by another page. |
 | **An app takes over dashboard pages with a service worker** | Nginx only lets an app register one for its own `/name/`, and never for a route on `/`. |
 | **An app steals a session** | portslash cookies are removed before a request reaches the backend. |
-| **Apps are not isolated from each other.** All `/name/` routes share one address in the browser. | A limit of slash routes, stated in the README: **only add apps you trust**. An app could still read what the dashboard shows, and see other apps as the visitor. A subdomain per route (phase 3) solves it. |
+| **Apps are not isolated from each other.** All `/name/` routes share one address in the browser. | A limit of slash routes, stated in the README: **only add apps you trust**. An app could still read what the dashboard shows, and see other apps as the visitor. [An address of its own](../own-address/SPEC.md) solves it. |
 | **Going around the auth wrapper** through `IP:4001` | The dashboard warns when a local backend listens on all addresses, and suggests `127.0.0.1` or a firewall. |
 | **Someone else takes the wizard** | One-time token, and the wizard closes when finished. |
 | **The admin password is read on the network** | HTTPS from the first page, even with a temporary certificate. |
@@ -245,7 +247,7 @@ The core is Python without packages: it is on every Debian and Ubuntu, and check
 | --- | --- | --- |
 | **1. Core** (done) | `routes.json`, `portslash-ctl`, CLI, auth wrapper in Nginx | Add, edit, rename and remove work from the terminal; a refused config always rolls back |
 | **2. Dashboard and install** (built) | Wrapper without Home, Routes, sign-in, `setup.sh`, wizard, Settings, Address with tunnel instructions | Everything in §11 passes on a clean server |
-| **3. After real use** | Subdomain per route, access per person | Only if someone needs it |
+| **3. After real use** | Subdomain per route (built, see [its spec](../own-address/SPEC.md)), access per person | Only if someone needs it |
 
 **This server:** the `syafatools` route and Funnel move over after phase 2 passes on a test server. `expose` keeps running until then, and its config is backed up first.
 
@@ -274,7 +276,7 @@ The core is Python without packages: it is on every Debian and Ubuntu, and check
 
 | Risk | Answer |
 | --- | --- |
-| Some apps do not work under `/name/` (broken CSS or links) | "Keep prefix" and a hint about `basePath`. If it happens often, subdomains move up from phase 3. |
+| Some apps do not work under `/name/` (broken CSS or links) | "Keep prefix" and a hint about `basePath`. Else [an address of its own](../own-address/SPEC.md). |
 | The wrapper is heavy for a simple tool (a build needs about 2.5 GB of memory) | `setup.sh` adds swap when needed. If that is not enough, offer a ready-made build. |
 | Nginx Proxy Manager exists and is mature | Compete on simplicity and the built-in auth wrapper, not on the number of features. |
 
@@ -285,8 +287,7 @@ The core is Python without packages: it is on every Debian and Ubuntu, and check
 
 ## 14. Open questions
 
-1. **Address per route:** is `/name/` enough for the MVP, or are subdomains (`shop.example.com`) needed too? Suggestion: `/name/` first. Subdomains suit more apps, but need a domain and wildcard DNS.
-2. The domain and trademark "portslash" have not been checked.
+1. The domain and trademark "portslash" have not been checked.
 
 ## 15. Next step
 

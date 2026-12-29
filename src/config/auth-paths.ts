@@ -7,6 +7,9 @@ export const PATH_HEADER = "x-asked-path" as const;
 /** Before the address of an app: signs in when needed, then goes to the app. Nginx sends people here. */
 export const OPEN_PATH = "/open" as const;
 
+/** The same for an app with an address of its own, which it names in the address. */
+export const OPEN_APP_PATH = "/open-app" as const;
+
 /** Starts signing in through another website, or goes on when someone is signed in. Links on that website go here. */
 export const SSO_PATH = "/sso" as const;
 
@@ -26,7 +29,7 @@ export function getPathAfterLogin(callbackUrl: string | undefined): string {
   const base = "http://localhost";
   if (callbackUrl && URL.canParse(callbackUrl, base)) {
     const { origin, pathname, search } = new URL(callbackUrl, base);
-    if (origin === base && /^\/(dashboard|open)(\/|$)/.test(pathname)) return pathname + search;
+    if (origin === base && /^\/(dashboard|open|open-app)(\/|$)/.test(pathname)) return pathname + search;
   }
   return "/dashboard";
 }

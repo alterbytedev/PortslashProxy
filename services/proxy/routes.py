@@ -17,8 +17,12 @@ START = {
     "settings": {"tunnel_port": 8080, "dashboard_port": 3000, "https_port": None, "access": "login", "max_upload_mb": 50, "timeout": 3600},
     "address": None,
     "pending": None,
+    # The domain below which an app can have an address of its own.
+    "apps": None,
     "routes": [],
 }
+# What came later, for a route in an older file.
+ROUTE_START = {"own_address": False}
 
 
 def show_name(name: str) -> str:
@@ -87,6 +91,19 @@ def claim(state: dict, name: str) -> list[str]:
     return warnings
 
 
+def check_own_address(state: dict, route: dict) -> None:
+    """An app on https://name.example.com, for every way in which a name, a place or the domain changes."""
+    if not route["own_address"]:
+        return
+    if not state["apps"]:
+        raise Problem("Choose the domain for apps first, under Settings > Server.", "own_address")
+    if not route["name"] or route["name"].endswith("-"):
+        raise Problem("An address of its own needs a name that ends with a letter or a number.", "name")
+    if state["address"] and address.split(state["address"]["url"])[0] == address.app_host(state["apps"], route["name"]):
+        raise Problem("That is the address of the dashboard. Choose another name.", "name")
+    route["keep_prefix"] = False
+
+
 def own_ports(settings: dict) -> set[int]:
     return {settings["tunnel_port"], settings["dashboard_port"], settings["https_port"]} - {None}
 
@@ -95,10 +112,10 @@ def set_fields(state: dict, route: dict, request: dict) -> list[str]:
     settings = state["settings"]
     if "backend" in request:
         scheme, host, port = backends.parse(request["backend"])
-        address = backends.look_up(host)
-        if backends.is_local(address) and port in own_ports(settings):
+        ip = backends.look_up(host)
+        if backends.is_local(ip) and port in own_ports(settings):
             raise Problem(f"Port {port} belongs to portslash itself.", "backend")
-        route.update(backend=f"{scheme}://{host}:{port}", scheme=scheme, host=host, port=port, address=address)
+        route.update(backend=f"{scheme}://{host}:{port}", scheme=scheme, host=host, port=port, address=ip)
     if "access" in request:
         route["access"] = read_access(request["access"])
     password = request.get("password")
@@ -112,6 +129,11 @@ def set_fields(state: dict, route: dict, request: dict) -> list[str]:
     if "keep_prefix" in request:
         route["keep_prefix"] = read_flag(request["keep_prefix"], "keep_prefix")
     # None goes back to the setting for all routes.
+    if "own_address" in request:
+        own = read_flag(request["own_address"], "own_address")
+        if own != route["own_address"]:
+            # The old names were in the other place.
+            route.update(own_address=own, old_names=[])
     if "max_upload_mb" in request:
         value = request["max_upload_mb"]
         route["max_upload_mb"] = None if value is None else read_number(value, "max_upload_mb", 1, 100_000)
@@ -139,9 +161,10 @@ def add(state: dict, request: dict) -> tuple[dict, list[str]]:
     warnings = claim(state, name)
     route = {
         "name": name, "access": state["settings"]["access"], "password": None, "keep_prefix": False, "enabled": True,
-        "max_upload_mb": None, "timeout": None, "expires_at": None, "old_names": [],
+        "max_upload_mb": None, "timeout": None, "expires_at": None, "old_names": [], **ROUTE_START,
     }
     warnings += set_fields(state, route, {"backend": None, **request})
+    check_own_address(state, route)
     state["routes"].append(route)
     state["routes"].sort(key=lambda each: each["name"])
     return route, warnings
@@ -152,6 +175,7 @@ def edit(state: dict, request: dict) -> tuple[dict, list[str]]:
     warnings = set_fields(state, route, request)
     if "new_name" in request:
         warnings += rename(state, request)[1]
+    check_own_address(state, route)
     return route, warnings
 
 
@@ -169,6 +193,7 @@ def rename(state: dict, request: dict) -> tuple[dict, list[str]]:
     elif old:
         route["old_names"].append(old)
     route["name"] = new
+    check_own_address(state, route)
     state["routes"].sort(key=lambda each: each["name"])
     return route, warnings
 
@@ -194,6 +219,19 @@ def save_settings(state: dict, request: dict) -> tuple[None, list[str]]:
     return None, []
 
 
+def set_apps(state: dict, request: dict) -> tuple[None, list[str]]:
+    """The domain for apps. Without `domain` it goes away."""
+    apps = address.read_apps(request.get("kind"), request["domain"], state["settings"]["https_port"]) if request.get("domain") else None
+    used = [route["name"] for route in state["routes"] if route["own_address"]]
+    before = state["apps"]
+    if before and apps and (before["domain"], before["kind"]) == (apps["domain"], apps["kind"]):
+        return None, []
+    if used and before:
+        raise Problem(f"These apps use {before['domain']}: {', '.join(used)}. Put them below a path or delete them first.", "domain")
+    state["apps"] = apps
+    return None, []
+
+
 def tick(state: dict, _request: dict) -> tuple[None, list[str]]:
     """Every minute: closes what has expired, goes back from an address that nobody opened, and follows a backend that moved."""
     if state["pending"] and state["pending"]["until"] <= time.time():
@@ -210,7 +248,7 @@ def tick(state: dict, _request: dict) -> tuple[None, list[str]]:
 
 def show_all(state: dict) -> dict:
     """A backup. With the scrambled passwords, or it could not put them back."""
-    keep = ("name", "backend", "access", "keep_prefix", "enabled", "max_upload_mb", "timeout", "old_names")
+    keep = ("name", "backend", "access", "own_address", "keep_prefix", "enabled", "max_upload_mb", "timeout", "old_names")
     routes = [
         {**{key: route[key] for key in keep}, "password": route["password"] and {key: route["password"][key] for key in ("user", "hash")}}
         for route in state["routes"]
@@ -240,7 +278,7 @@ def load_all(state: dict, request: dict) -> tuple[None, list[str]]:
         name = read_name(each.get("name"))
         state["routes"] = [route for route in state["routes"] if route["name"] != name]
         try:
-            fields = {key: each[key] for key in ("backend", "keep_prefix", "enabled", "max_upload_mb", "timeout") if key in each}
+            fields = {key: each[key] for key in ("backend", "own_address", "keep_prefix", "enabled", "max_upload_mb", "timeout") if key in each}
             route, notes = add(state, {"name": name, "access": "public", **fields})
             route["access"] = read_access(each.get("access"))
             route["password"] = read_hash(each.get("password")) if route["access"] == "password" else None
@@ -254,7 +292,7 @@ def load_all(state: dict, request: dict) -> tuple[None, list[str]]:
     return None, warnings
 
 
-ACTIONS = {"add": add, "edit": edit, "rename": rename, "remove": remove, "settings": save_settings, "tick": tick, "import": load_all}
+ACTIONS = {"add": add, "edit": edit, "rename": rename, "remove": remove, "settings": save_settings, "tick": tick, "import": load_all, "apps": set_apps}
 
 
 def change(state: dict, request: dict) -> tuple[dict, dict | None, list[str]]:

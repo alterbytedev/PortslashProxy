@@ -25,7 +25,7 @@ localhost:4001       ->  https://example.com/shop/
 the dashboard        ->  https://example.com/portslash
 ```
 
-![The dashboard with seven routes, where they lead, who can open them and whether they answer](./docs/images/routes.png)
+![The dashboard with eight routes, where they lead, who can open them and whether they answer](./docs/images/routes.png)
 
 ## Install
 
@@ -42,6 +42,26 @@ choose how people reach the server: **a domain, its IP address or a tunnel**. Th
 
 Updating, backups, removing it: [On your server](./docs/guide/deployment.md).
 
+### Which address suits your apps
+
+An app is below a path, `example.com/shop/`, or has an address of its own, `shop.example.com`. Not every app works below a path.
+
+| How people reach the server | Apps below a path | Apps that have to be on `/` |
+| --- | --- | --- |
+| **One shared address**, such as Tailscale Funnel | No limit, when the app supports a base path (`basePath` in Next.js) or only has relative links | **One:** the route on `/` |
+| **Only an IP address** | The same | **One:** the route on `/` |
+| **Your own domain**, through Cloudflare Tunnel or pointing to a public IP address | The same | **No limit.** Each gets an address of its own, without a change to the app |
+
+- Does a page show without its styles, or do its buttons do nothing? Then the app has to be on `/`.
+- Run a Next.js app with `next build` and `next start`. In development (`next dev`) its buttons do nothing on another address than
+  `localhost`, until that address is in `allowedDevOrigins`.
+- Tailscale Funnel only has the ports 443, 8443 and 10000, so a port for each app does not solve it.
+- An IP address alone has no names to give to apps. Point a domain to it.
+- The dashboard can stay on Tailscale Funnel while the apps use your domain.
+
+Set it up once under **Settings > Server > Domain for apps**, then choose **Its own address** in a route. **How it works** on the page Routes explains
+the two kinds of address, a domain, Cloudflare and a base path in plain words.
+
 ## A look around
 
 ### Set up in three steps
@@ -56,8 +76,12 @@ Updating, backups, removing it: [On your server](./docs/guide/deployment.md).
 
 | Add a route | Rename it |
 | :---: | :---: |
-| ![The form with a name, a backend and who can open it](./docs/images/add-route.png) | ![Changing the name, with a redirect from the old address](./docs/images/rename.png) |
-| A name and a port are enough. **Test backend** tells if the app answers. | The old address can lead to the new one, so links keep working. |
+| ![The form with a name, where the app runs, its web address and who can open it](./docs/images/add-route.png) | ![Changing the name, with a redirect from the old address](./docs/images/rename.png) |
+| A name and a port are enough. **Test connection** tells if the app answers. | The old address can lead to the new one, so links keep working. |
+
+New to this? **How it works** explains it with your own addresses:
+
+![The guide: how a route works, the two kinds of address, and which one to pick](./docs/images/how-it-works.png)
 
 ### Protect apps that have no sign-in
 
@@ -88,6 +112,7 @@ Updating, backups, removing it: [On your server](./docs/guide/deployment.md).
 ## What it does
 
 - **As many routes as you want.** Add, change, turn off or delete them. No Nginx files to edit.
+- **An address of its own** for an app that does not work below a path: `shop.example.com`, with [your own domain](#which-address-suits-your-apps).
 - **Rename an address** in one step. The old one can redirect to the new one.
 - **Any backend:** this server, your network or a container, over `http` or `https`. WebSocket and streaming work without a setting.
 - **Choose who can open each app:**
@@ -182,6 +207,8 @@ The same rules, also when the dashboard is down:
 sudo portslash add shop 4001              # ask to sign in, the default
 sudo portslash add preview 3000 --public --for 2h
 sudo portslash rename shop store
+sudo portslash apps-domain example.com    # once, for apps with an address of their own
+sudo portslash add wiki 4002 --own-address   # https://wiki.example.com/
 sudo portslash list
 sudo portslash status                     # is everything running?
 sudo portslash reset-admin you@example.com
@@ -196,13 +223,14 @@ More: [the proxy](./docs/ai/proxy.md).
 | Core: routes, Nginx settings, access, the `portslash` command | Done |
 | Dashboard: routes, activity, accounts, settings, sign-in for apps | Done |
 | `setup.sh` and the wizard at `/portslash/setup` | Done, new |
-| A subdomain for each app, access per person | Later, when someone needs it |
+| An address of its own for an app, on your domain | Done, new |
+| Access per person | Later, when someone needs it |
 
 The plan and the reasons are in [the spec](./docs/specs/portslash/SPEC.md).
 
 ## Security
 
-- **Only add apps you trust.** All routes share one address, so in the browser they are not isolated from each other. An app can read what the dashboard shows to the person who is signed in.
+- **Only add apps you trust.** All routes below a path share one address, so in the browser they are not isolated from each other. An app can read what the dashboard shows to the person who is signed in. An app with an address of its own cannot.
 - An app cannot change routes with the session of an admin: the first change in each tab asks for the password, and the proof stays in that tab.
 - Apps never receive the cookies of the dashboard. An app with "Require login" gets the email address of the visitor in `X-Portslash-User`, and a visitor cannot fake it.
 - When the dashboard is down, apps with "Require login" stay closed.

@@ -5,6 +5,7 @@ it("goes back to the page that asked to sign in", () => {
   expect(getPathAfterLogin("/dashboard/settings?tab=a")).toBe("/dashboard/settings?tab=a");
   expect(getPathAfterLogin("/dashboard")).toBe("/dashboard");
   expect(getPathAfterLogin("/open/shop/a?b=1")).toBe("/open/shop/a?b=1");
+  expect(getPathAfterLogin("/open-app?host=shop.example.com&to=%2Fa")).toBe("/open-app?host=shop.example.com&to=%2Fa");
 });
 
 it.each([
@@ -15,6 +16,7 @@ it.each([
   "/\\evil.example/dashboard",
   "javascript:alert(1)",
   "/dashboardx",
+  "/open-apps",
   "/dashboard/../api/auth/sign-out",
   "/login",
 ])("never leaves the dashboard for %s", (address) => {

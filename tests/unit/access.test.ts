@@ -55,6 +55,11 @@ describe("API routes", () => {
     // These two are the question itself: whether a visitor is signed in, for Nginx and for the visitor.
     "src/app/api/gate/route.ts",
     "src/app/open/[[...path]]/route.ts",
+    // The same for an app with an address of its own. A signed ticket and cookie let people in.
+    "src/app/api/app/gate/route.ts",
+    "src/app/api/app/start/[[...path]]/route.ts",
+    "src/app/api/app/enter/route.ts",
+    "src/app/open-app/route.ts",
     // The token of the changed address lets it in, and all it can do is keep that address.
     "src/app/confirm-address/route.ts",
   ];

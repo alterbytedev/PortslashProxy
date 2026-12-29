@@ -20,7 +20,7 @@ def parse(text: object) -> tuple[str, str, int]:
         text = f"localhost:{text}"
     match = ADDRESS.fullmatch(text)
     if not match:
-        raise Problem("Enter a backend such as localhost:4001 or http://192.168.1.20:8080, without a path.", "backend")
+        raise Problem("Enter where the app runs, such as 4001 or 192.168.1.20:8080, without a path.", "backend")
     scheme = match["scheme"] or "http"
     port = int(match["port"] or (443 if scheme == "https" else 80))
     if not 1 <= port <= 65535:
@@ -40,7 +40,7 @@ def look_up(host: str) -> str:
     ip = ipaddress.ip_address(sorted(found, key=lambda entry: entry[0] != socket.AF_INET)[0][4][0].split("%")[0])
     ip = getattr(ip, "ipv4_mapped", None) or ip
     if ip.is_link_local or ip.is_multicast:
-        raise Problem(f"{host} is an internal address of the network or cloud, so it cannot be a backend.", "backend")
+        raise Problem(f"{host} is an internal address of the network or cloud, so an app cannot run there.", "backend")
     return f"[{ip}]" if ip.version == 6 else str(ip)
 
 

@@ -25,7 +25,7 @@ export const TUNNELS: readonly Tunnel[] = [
   },
   {
     name: "Cloudflare Quick Tunnel",
-    needs: "Nothing",
+    needs: "Only the cloudflared program",
     command: (port) => `cloudflared tunnel --url http://localhost:${port}`,
     steps: () => "Only for trying: the address is random, and another one after every start.",
     guide: "https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/",
@@ -39,7 +39,7 @@ export const TUNNELS: readonly Tunnel[] = [
   },
   {
     name: "Another one",
-    needs: "Such as frp, Pangolin or zrok",
+    needs: "A tunnel of your choice, such as frp, Pangolin or zrok",
     steps: (port) => `Let it forward to localhost:${port} on this server, with https on the outside.`,
     guide: "https://github.com/anderspitman/awesome-tunneling",
   },

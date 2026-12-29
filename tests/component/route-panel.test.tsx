@@ -1,0 +1,85 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+const { saveRoute } = vi.hoisted(() => ({ saveRoute: vi.fn<(oldName: string | null, form: FormData) => Promise<{ success: boolean }>>() }));
+vi.mock("@/lib/server/route-actions", () => ({ saveRoute, testBackend: vi.fn() }));
+vi.mock("next/navigation", () => ({ unstable_rethrow: () => undefined, useRouter: () => ({ refresh: () => undefined }) }));
+vi.mock("next/link", () => ({ default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>, useLinkStatus: () => ({ pending: false }) }));
+
+import { RoutePanel } from "@/components/dashboard/routes/RoutePanel";
+import type { AppsDomain, ProxyRoute, ProxySettings } from "@/lib/types";
+
+const settings: ProxySettings = { access: "login", max_upload_mb: 50, timeout: 60, tunnel_port: 8080, https_port: null };
+const domain: AppsDomain = { kind: "tunnel", domain: "example.com" };
+const shop: ProxyRoute = {
+  name: "shop", backend: "http://localhost:4001", access: "login", password: null, keep_prefix: true, own_address: false,
+  enabled: true, max_upload_mb: null, timeout: null, expires_at: null, old_names: [],
+};
+
+// jsdom has no dialogs.
+HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+HTMLDialogElement.prototype.close = function () { this.open = false; };
+
+let root: Root;
+let container: HTMLElement;
+
+// The panel is drawn at the end of the page, outside the container.
+const radio = (value: "true" | "false") => document.querySelector<HTMLInputElement>(`input[name="ownAddress"][value="${value}"]`)!;
+const basePath = () => document.querySelector<HTMLInputElement>('input[name="keepPrefix"]');
+const show = (apps: AppsDomain | null, route?: ProxyRoute) =>
+  act(async () => root.render(<RoutePanel open onClose={() => undefined} route={route} settings={settings} apps={apps} origin="https://home.test" />));
+const click = (element: HTMLElement) => act(async () => element.click());
+const submit = () => act(async () => document.querySelector("form")!.requestSubmit());
+
+beforeEach(() => {
+  saveRoute.mockReset().mockResolvedValue({ success: true });
+  container = document.body.appendChild(document.createElement("div"));
+  root = createRoot(container);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+it("starts a new route on its own address when there is a domain", async () => {
+  await show(domain);
+  expect(radio("true").checked).toBe(true);
+  expect(basePath()).toBeNull();
+  expect(document.body.textContent).toContain("https://shop.example.com/");
+});
+
+it("starts on the shared address without a domain, and leads to the settings", async () => {
+  await show(null);
+  expect(radio("false").checked).toBe(true);
+  expect(radio("true").disabled).toBe(true);
+  expect(document.querySelector('a[href="/dashboard/platform/server"]')?.textContent).toContain("Set up a domain");
+});
+
+it("keeps the address and the base path of a route that exists", async () => {
+  await show(domain, shop);
+  expect(radio("false").checked).toBe(true);
+  await submit();
+  const [oldName, form] = saveRoute.mock.calls[0];
+  expect(oldName).toBe("shop");
+  expect(form.get("ownAddress")).toBe("false");
+  expect(form.get("keepPrefix")).toBe("true");
+});
+
+it("asks for a base path only on the shared address, and remembers the answer", async () => {
+  await show(domain, { ...shop, keep_prefix: false });
+  await click(basePath()!);
+  await click(radio("true"));
+  expect(basePath()).toBeNull();
+  await click(radio("false"));
+  expect(basePath()!.checked).toBe(true);
+  await click(radio("true"));
+  await submit();
+  expect(saveRoute.mock.calls[0][1].get("ownAddress")).toBe("true");
+  expect(saveRoute.mock.calls[0][1].get("keepPrefix")).toBeNull();
+});
+
+it("has no base path for the route on /", async () => {
+  await show(domain, { ...shop, name: "", keep_prefix: false });
+  expect(basePath()).toBeNull();
+});
