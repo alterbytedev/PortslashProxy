@@ -41,7 +41,7 @@ without packages. It is the only thing that writes Nginx settings, and works whe
 | --- | --- |
 | `src/lib/server/services/proxy.service.ts` | The requests to `ctl.py`. The only file that opens the socket (`PROXY_SOCKET`). A `Problem` becomes a `RuleError` with the field of the form |
 | `src/lib/server/route-actions.ts`, `src/components/dashboard/routes/` | The page Routes, on `/dashboard`. Who has `platform:site` manages routes, others see the apps they can open. `RouteOverview.tsx` shows the defaults and the latest activity below the routes. `RouteGuide.tsx` explains the kinds of address to people who are new: change it with the form. On the screen a backend is "Where the app runs", and `keep_prefix` is "My app has a base path" |
-| `src/lib/server/services/app-watch.service.ts` | `watchApps`, a timed job of every minute: tells the admins when an app stops answering, and when it is back. What it saw is only in memory |
+| `src/lib/server/services/app-watch.service.ts` | `watchApps`, a timed job of every minute: tells the admins when an app stops answering, and when it is back. After a restart, the newest notification about an app says whether the admins heard already |
 | `/api/routes/running` | For admins: the ports without a route where a web app answers, to pick one in the form of a new route |
 | `src/lib/server/server-actions.ts`, `src/components/dashboard/server/` | The page Server: address, defaults, email, backup |
 | `src/lib/server/server-id.ts` | `SERVER_ID`, which `/api/health` shows: how "Test address" sees that a tunnel leads to this server and not to another |

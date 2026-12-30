@@ -382,6 +382,12 @@ class ProxyTest(unittest.TestCase):
         self.add()
         self.assertNotIn(self.app.server_port, ports())
 
+    def test_program_names(self):
+        line = lambda name: f'users:(("{name}",pid={os.getpid()},fd=3))'
+        self.assertEqual(backends.program_name(line("next-server (v16")), "next-server")
+        self.assertEqual(backends.program_name(line("MainThread")), Path(os.readlink("/proc/self/exe")).name)
+        self.assertEqual(backends.program_name(""), "")
+
     # --- The door of the dashboard
 
     def test_ctl(self):

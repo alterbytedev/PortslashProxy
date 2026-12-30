@@ -37,6 +37,12 @@ Under **Settings > Server > Main address**, or in the wizard. Your routes stay t
 
 A new address has to be opened within two minutes, or the old one comes back. So a mistake cannot lock you out.
 
+## Notifications on a phone or computer
+
+Admins hear in the bell when an app stops answering. To get that on a device too, turn on notifications for it under
+**Settings > My account**. `setup.sh` makes the keys for this. A browser only allows it on an address with a certificate it
+trusts: a domain or a tunnel, not an IP address.
+
 ## Apps with an address of their own
 
 For apps that do not work below a path. [Which address suits your apps](../../README.md#which-address-suits-your-apps) says when

@@ -4,12 +4,22 @@ const { proxy, notify } = vi.hoisted(() => ({
   proxy: { listRoutes: vi.fn(), getRouteStatus: vi.fn(), ProxyDownError: class extends Error {} },
   notify: vi.fn(),
 }));
+/** The notifications that are there, which stay over a restart. */
+const told: string[] = [];
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/server/services/proxy.service", () => proxy);
-vi.mock("@/lib/server/services/notification.service", () => ({ notify }));
+vi.mock("@/lib/server/services/notification.service", () => ({
+  notify,
+  findLatestTitle: async (_: string[], titles: string[]) => told.findLast((title) => titles.includes(title)),
+}));
 vi.mock("@/lib/server/services/user.service", () => ({ listAdminIds: async () => ["admin"] }));
 
-import { watchApps } from "@/lib/server/services/app-watch.service";
+let watchApps: () => Promise<void>;
+/** As after a restart of the dashboard: nothing in memory. */
+const restart = async () => {
+  vi.resetModules();
+  ({ watchApps } = await import("@/lib/server/services/app-watch.service"));
+};
 
 const route = (name: string, enabled = true) => ({ name, backend: "http://localhost:4001", enabled, own_address: false });
 const look = async (up: boolean, enabled = true) => {
@@ -20,32 +30,43 @@ const look = async (up: boolean, enabled = true) => {
 const titles = () => notify.mock.calls.map(([, told]) => (told as { title: string }).title);
 
 beforeEach(async () => {
-  // Turned off forgets what was seen.
-  await look(true, false);
-  notify.mockClear();
+  told.length = 0;
+  notify.mockReset().mockImplementation(async (_: string[], { title }: { title: string }) => void told.push(title));
+  await restart();
 });
 
 it("tells the admins once after two misses, and once when the app is back", async () => {
   await look(true);
   await look(false);
-  expect(notify).not.toHaveBeenCalled();
+  expect(told).toEqual([]);
   await look(false);
   await look(false);
   await look(true);
   await look(true);
-  expect(titles()).toEqual(["/shop is not responding", "/shop answers again"]);
+  expect(told).toEqual(["/shop is not responding", "/shop answers again"]);
   expect(notify.mock.calls[0][0]).toEqual(["admin"]);
 });
 
-it("stays quiet for one miss, and for an app that never answered", async () => {
+it("stays quiet for one miss, and for a route that is off", async () => {
   await look(true);
   await look(false);
   await look(true);
-  await look(true, false);
+  await look(false, false);
+  await look(false, false);
+  expect(told).toEqual([]);
+});
+
+it("tells about an app that is down when the dashboard starts, only once", async () => {
   await look(false);
   await look(false);
+  expect(told).toEqual(["/shop is not responding"]);
+  await restart();
   await look(false);
-  expect(notify).not.toHaveBeenCalled();
+  await look(false);
+  expect(told).toHaveLength(1);
+  await restart();
+  await look(true);
+  expect(told).toEqual(["/shop is not responding", "/shop answers again"]);
 });
 
 it("does nothing while the proxy does not answer", async () => {

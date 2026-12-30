@@ -47,6 +47,7 @@ const CALLS: Record<string, ReturnType<typeof read>> = {
   "error.getErrorIssue": read(() => ["e1"]),
   "error.setErrorResolved": change(() => ["e1", true]),
   "notification.notify": change(() => [["u1", "u2"], { title: "Something happened" }]),
+  "notification.findLatestTitle": read(() => [["u1", "u2"], ["Something happened"]]),
   "notification.listNotifications": read(() => ["u1"]),
   "notification.markRead": change(() => ["u1", ["n1", "n2"]]),
   "push.sendPush": read(() => [["u1", "u2"], { title: "Something happened", href: "/dashboard" }]),

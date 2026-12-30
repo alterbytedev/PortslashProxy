@@ -70,7 +70,7 @@ The app checks them when it starts and names any that are missing.
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | For files | Cloudflare R2 storage |
 | `R2_PUBLIC_URL` | No | Public address of the bucket |
 | `SSO_NAME`, `SSO_ISSUER`, `SSO_CLIENT_ID`, `SSO_CLIENT_SECRET`, `SSO_LOGIN_URL`, `SSO_PUBLIC_KEY`, `SSO_JWKS_URL` | For single sign-on | Which ones, and what to do in the other website: [Single sign-on](./single-sign-on.md) |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | For push notifications | All three or none. Keys: `npx web-push generate-vapid-keys`. `VAPID_SUBJECT` is your address, as `mailto:you@example.com` |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | For push notifications | All three or none. Keys: `npx web-push generate-vapid-keys`. `VAPID_SUBJECT` is who to contact, as `mailto:you@example.com` or an `https://` address. `setup.sh` makes all three on a server |
 | `PROXY_SOCKET` | No | Where `portslash-ctl` listens, `/run/portslash.sock` when left out. The dashboard changes routes through it |
 
 ## Commands

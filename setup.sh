@@ -162,6 +162,21 @@ TEXT
   mv "$ENV_FILE.new" "$ENV_FILE"
 }
 
+# Keys of this server for notifications on phones and computers, also for a server from before they were made.
+# Fails when there are some already.
+add_push_keys() {
+  if grep -q '^VAPID_' "$ENV_FILE"; then return 1; fi
+  "$HOME_DIR/node/bin/node" -e '
+    const curve = require("node:crypto").createECDH("prime256v1");
+    curve.generateKeys();
+    // A private key that starts with zeros comes out shorter than the 32 bytes that are asked for.
+    const secret = Buffer.concat([Buffer.alloc(32), curve.getPrivateKey()]).subarray(-32);
+    console.log(`VAPID_PUBLIC_KEY=${curve.getPublicKey().toString("base64url")}`);
+    console.log(`VAPID_PRIVATE_KEY=${secret.toString("base64url")}`);
+    console.log("VAPID_SUBJECT=https://github.com/alterbytedev/portslash-nginx-proxy");
+  ' >> "$ENV_FILE"
+}
+
 # --- 4. The dashboard -------------------------------------------------------
 
 build() {
@@ -362,6 +377,8 @@ main() {
   fi
   write_service
   go_live
+  # Only now: a version from before, which may have to come back, does not take these.
+  if add_push_keys; then start "$RELEASE" || stop "the dashboard does not start with the keys for notifications. Check $ENV_FILE."; fi
   write_backup
 
   if [ -f /etc/portslash/setup.json ]; then

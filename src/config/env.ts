@@ -97,7 +97,7 @@ function checkPush(publicKey?: string, privateKey?: string, subject?: string) {
   if (!publicKey || !privateKey || !subject) {
     throw new Error("Set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT, or none of them. See docs/guide/getting-started.md");
   }
-  if (!subject.startsWith("mailto:")) throw new Error("VAPID_SUBJECT is an address such as mailto:you@example.com");
+  if (!/^(mailto:|https:\/\/)/.test(subject)) throw new Error("VAPID_SUBJECT is who to contact, such as mailto:you@example.com or https://example.com");
 }
 
 function loadEnv() {

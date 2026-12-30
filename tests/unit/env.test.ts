@@ -38,4 +38,5 @@ it("takes the three settings of push notifications, or none of them", async () =
   await expect(start(all)).resolves.toBeDefined();
   await expect(start({ VAPID_PUBLIC_KEY: "public" })).rejects.toThrow("or none of them");
   await expect(start({ ...all, VAPID_SUBJECT: "you@example.com" })).rejects.toThrow("mailto:");
+  await expect(start({ ...all, VAPID_SUBJECT: "https://example.com" })).resolves.toBeDefined();
 });

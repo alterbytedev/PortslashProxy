@@ -1,10 +1,12 @@
 """The address of a backend: read it, look it up, refuse the ones that are not safe, and see if it answers."""
 
 import ipaddress
+import os
 import re
 import socket
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from problem import Problem
 
@@ -81,6 +83,21 @@ def speaks_http(host: str, port: int) -> bool:
         return False
 
 
+def program_name(line: str) -> str:
+    """The program in a line of `ss`, or "" when it does not tell."""
+    found = re.search(r'\(\("([^"]+)",pid=([0-9]+)', line)
+    if not found:
+        return ""
+    # Node.js calls itself after its main thread. The file that runs says more.
+    if found[1] == "MainThread":
+        try:
+            return Path(os.readlink(f"/proc/{found[2]}/exe")).name
+        except OSError:
+            return ""
+    # A title such as "next-server (v16", which `ss` cuts off.
+    return found[1].split(" (")[0]
+
+
 def running_apps(skip: set[int]) -> list[dict]:
     """The web apps on this server, by port. `skip`: the ports of portslash itself."""
     try:
@@ -92,9 +109,8 @@ def running_apps(skip: set[int]) -> list[dict]:
         if len(columns) < 4:
             continue
         address, port = columns[3].rsplit(":", 1)
-        program = re.search(r'\(\("([^"]+)"', " ".join(columns[5:]))
         if address in LOCAL and int(port) not in skip:
-            found.setdefault(int(port), (LOCAL[address], program[1] if program else ""))
+            found.setdefault(int(port), (LOCAL[address], program_name(" ".join(columns[5:]))))
     ports = sorted(found)[:MOST_PORTS]
     with ThreadPoolExecutor(max_workers=32) as pool:
         answers = pool.map(lambda port: speaks_http(found[port][0], port), ports)

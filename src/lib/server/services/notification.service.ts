@@ -45,6 +45,16 @@ export async function notify(userIds: string[], notification: NewNotification): 
   }
 }
 
+/** Which of these was told last to any of these people. Undefined: none of them, or too long ago. */
+export async function findLatestTitle(userIds: string[], titles: string[]): Promise<string | undefined> {
+  const row = await prisma.notification.findFirst({
+    where: { userId: { in: userIds }, title: { in: titles } },
+    orderBy: { createdAt: "desc" },
+    select: { title: true },
+  });
+  return row?.title;
+}
+
 /** Newest first. The person comes from the session, never from the request. */
 export async function listNotifications(userId: string): Promise<NotificationRow[]> {
   const rows = await prisma.notification.findMany({
