@@ -147,6 +147,8 @@ Routes that you have already stay as they are.
   | **Public** | Everyone | Apps with their own sign-in, or meant to be public |
 
 - **Per route:** a base path for the app, the largest upload, a timeout, and an end time ("open for 2 hours").
+- **Pick a running app:** a new route offers the ports on this server where a web app answers.
+- **Know when an app stops:** admins hear it in the dashboard, and again when it answers.
 - **Safe changes:** a setting that Nginx refuses is undone at once, and the other routes keep working.
 - **Activity:** who changed which route, setting or account, and when.
 - **Settings:** the address, defaults for routes, accounts, email, and a backup of all routes.

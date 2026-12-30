@@ -173,6 +173,13 @@ def read_only(action: object, request: dict) -> dict | None:
         }  # fmt: skip
     if action == "status":
         return {"up": backends.which_are_up(load()["routes"])}
+    if action == "running":
+        state = load()
+        ours = {state["settings"][key] for key in ("https_port", "tunnel_port", "dashboard_port")}
+        # One that has a route already is not offered again.
+        routed = {route["port"] for route in state["routes"] if backends.is_local(route["address"])}
+        # 80 and 443 belong to Nginx.
+        return {"apps": backends.running_apps({80, 443} | routed | {port for port in ours if port})}
     if action == "test-backend":
         _, host, port = backends.parse(request.get("backend"))
         return {"up": backends.is_up(backends.look_up(host), port)}

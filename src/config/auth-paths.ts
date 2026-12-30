@@ -1,7 +1,7 @@
 /** Public routes for auth flows (safe for client or server imports). */
 export const VERIFY_EMAIL_PATH = "/verify-email" as const;
 export const RESET_PASSWORD_PATH = "/reset-password" as const;
-/** The page that was asked for. The middleware sets it, also over one that a visitor sends. */
+/** The page that was asked for. `src/proxy.ts` sets it, also over one that a visitor sends. */
 export const PATH_HEADER = "x-asked-path" as const;
 
 /** Before the address of an app: signs in when needed, then goes to the app. Nginx sends people here. */

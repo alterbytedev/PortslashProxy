@@ -1,18 +1,18 @@
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
-import { middleware } from "@/middleware";
+import { proxy } from "@/proxy";
 
 const open = (cookie?: string) =>
-  middleware(
+  proxy(
     new NextRequest("https://app.example.com/dashboard/settings?tab=a", {
       headers: cookie ? { cookie } : {},
     })
   );
 
 const askApi = (origin: string) =>
-  middleware(new NextRequest(`${process.env.APP_URL ?? "http://localhost:3000"}/api/x`, { headers: { origin } }));
+  proxy(new NextRequest(`${process.env.APP_URL ?? "http://localhost:3000"}/api/x`, { headers: { origin } }));
 
-describe("middleware", () => {
+describe("proxy.ts of Next.js", () => {
   it.each(["null", "https://evil.example"])("does not let %s read the API", (origin) => {
     const { headers } = askApi(origin);
     expect(headers.get("access-control-allow-origin")).toBeNull();

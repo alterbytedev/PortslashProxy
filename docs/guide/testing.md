@@ -87,7 +87,7 @@ The results of the template this started from, of December 2026, with 20,000 peo
 | Every dashboard page is protected and listed | `tests/unit/pages.test.ts` |
 | Every action and API route asks who it is, the wizard asks for its key, every table says whose rows it has | `tests/unit/access.test.ts` |
 | What admins and visitors can do | `tests/unit/rbac.test.ts` |
-| Limits on attempts, security headers, who may read the API | `tests/unit/rate-limit.test.ts`, `security-headers.test.ts`, `middleware.test.ts` |
+| Limits on attempts, security headers, who may read the API | `tests/unit/rate-limit.test.ts`, `security-headers.test.ts`, `proxy.test.ts` |
 | Where people go after signing in, two admins at once, links to files | `tests/unit/path-after-login.test.ts`, `platform-actions.test.ts`, `r2.test.ts` |
 | Reading and checking forms, the error log | `tests/unit/forms.test.ts`, `error-log.test.ts`, `errors-route.test.ts`, `browser-errors.test.ts` |
 | Accounts, shared list logic | other files in `tests/unit` |

@@ -109,5 +109,11 @@
     "typescript": "^5",
     "vite": "^8.4.4",
     "vitest": "^4.1.12"
+  },
+  "allowScripts": {
+    "@prisma/engines": true,
+    "argon2": true,
+    "esbuild": true,
+    "prisma": true
   }
 }

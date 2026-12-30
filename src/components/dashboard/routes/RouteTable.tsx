@@ -6,6 +6,7 @@ import { CircleQuestionMark, EllipsisVertical, Plus, Waypoints } from "lucide-re
 import { toast } from "sonner";
 import {
   Button,
+  Callout,
   ConfirmDialog,
   CopyButton,
   DataTable,
@@ -23,7 +24,7 @@ import { useServerAction } from "@/hooks";
 import { apiFetch } from "@/lib/api";
 import { removeRoute, setRouteEnabled } from "@/lib/server/route-actions";
 import { getRouteAddress, getRouteLabel } from "@/lib/route-address";
-import type { AppsDomain, ProxyRoute, ProxySettings } from "@/lib/types";
+import type { AppsDomain, ProxyRoute, ProxySettings, RunningApp } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
 import { RouteGuide } from "./RouteGuide";
 import { RoutePanel } from "./RoutePanel";
@@ -56,10 +57,18 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
     refetchInterval: 30_000,
   });
 
+  // Only for a new route: one that exists has its backend.
+  const { data: running } = useQuery({
+    queryKey: ["running-apps", panel.count],
+    queryFn: () => apiFetch<RunningApp[]>("/api/routes/running"),
+    enabled: panel.open && !panel.route,
+  });
+
   // The count makes the form a new one each time, so nothing of the last route is left in it.
   const edit = (route?: ProxyRoute) => setPanel(({ count }) => ({ open: true, route, count: count + 1 }));
 
   const enabled = routes.filter((route) => route.enabled);
+  const silent = status ? enabled.filter(({ name }) => status[name] === false) : [];
   /** A dash while the answer is on its way, never a zero that may be wrong. */
   const count = (up: boolean) => (status ? enabled.filter(({ name }) => status[name] === up).length : "–");
   const stats = [
@@ -116,6 +125,17 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
       ) : (
         <div className="space-y-4">
           <StatGroup items={stats} />
+          {silent.length > 0 && (
+            <Callout variant="warning">
+              <p>
+                <strong>
+                  {silent.length === 1 ? `${getRouteLabel(apps, silent[0])} is not responding.` : `${silent.length} apps are not responding.`}
+                </strong>{" "}
+                Nothing answers where it runs. Start the app, then check that it uses the port under Runs at. An app on another device
+                has to listen on the network, not only on localhost.
+              </p>
+            </Callout>
+          )}
           <div className="flex gap-2">
             <Button onClick={() => edit()}><Plus /> Add route</Button>
             <Button variant="outline" onClick={() => setShowsGuide(true)}><CircleQuestionMark /> How it works</Button>
@@ -167,6 +187,7 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
         open={panel.open}
         onClose={() => setPanel((current) => ({ ...current, open: false }))}
         route={panel.route}
+        running={panel.route ? undefined : running}
         settings={settings}
         apps={apps}
         origin={origin}

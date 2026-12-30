@@ -38,6 +38,12 @@ export interface NotificationRow {
 /** The same record as the browser gets it from an API route: JSON has no dates. */
 export type FromApi<T> = { [Key in keyof T]: T[Key] extends Date ? string : T[Key] };
 
+/** A web app on this server without a route, as services/proxy found it. `program` is "" when unknown. */
+export interface RunningApp {
+  port: number;
+  program: string;
+}
+
 /** One route, as services/proxy tells it. `name` is "" for the one on /. */
 export interface ProxyRoute {
   name: string;

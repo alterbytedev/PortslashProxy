@@ -75,6 +75,7 @@ For a remote server without a public IP, `setup.sh` also prints an `ssh -L` comm
 | R5 | **Turn off / delete** | A route that is off keeps its settings. Delete asks for confirmation. |
 | R6 | **Advanced** | Keep prefix (for apps with a `basePath`), upload limit, timeout, expiry ("open for 2 hours"). |
 | R7 | **Detected apps** | Web apps running on this server without a route. One click fills in the form. Nothing is published without that click. |
+| R8 | **App stops** | Admins hear it in the bell, and on devices with push, after two checks a minute apart without an answer, and again when it answers. |
 
 WebSocket and streaming work without a setting. Names: small letters, numbers and dashes, 40 characters at most. `/` can be a route too; until then it leads to `/portslash`. Only the name `portslash` is reserved.
 
@@ -291,7 +292,7 @@ The core is Python without packages: it is on every Debian and Ubuntu, and check
 
 ## 15. Next step
 
-Use it on this server, and see what is missing. Not built: R7 (detected apps), until someone asks for it.
+Use it on this server, and see what is missing. R7 and R8 are built: a new route offers the ports where a web app answers, and `watchApps` tells the admins.
 
 ## 16. Changes between drafts
 

@@ -65,6 +65,42 @@ def which_are_up(routes: list[dict]) -> dict[str, bool]:
         return dict(zip([route["name"] for route in routes], states))
 
 
+# Where a program listens when `localhost:port` reaches it, and where to ask it then.
+LOCAL = {"127.0.0.1": "127.0.0.1", "0.0.0.0": "127.0.0.1", "*": "127.0.0.1", "[::]": "127.0.0.1", "[::1]": "::1"}
+# Far more than a server has. A limit, so that asking them all stays quick.
+MOST_PORTS = 100
+
+
+def speaks_http(host: str, port: int) -> bool:
+    """A database or SSH listens too, but is not an app for a browser."""
+    try:
+        with socket.create_connection((host, port), timeout=0.5) as connection:
+            connection.sendall(f"HEAD / HTTP/1.1\r\nHost: localhost:{port}\r\nConnection: close\r\n\r\n".encode())
+            return connection.recv(5) == b"HTTP/"
+    except OSError:
+        return False
+
+
+def running_apps(skip: set[int]) -> list[dict]:
+    """The web apps on this server, by port. `skip`: the ports of portslash itself."""
+    try:
+        lines = subprocess.run(["ss", "-ltnpH"], capture_output=True, text=True, timeout=5).stdout.splitlines()
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    found: dict[int, tuple[str, str]] = {}
+    for columns in (line.split() for line in lines):
+        if len(columns) < 4:
+            continue
+        address, port = columns[3].rsplit(":", 1)
+        program = re.search(r'\(\("([^"]+)"', " ".join(columns[5:]))
+        if address in LOCAL and int(port) not in skip:
+            found.setdefault(int(port), (LOCAL[address], program[1] if program else ""))
+    ports = sorted(found)[:MOST_PORTS]
+    with ThreadPoolExecutor(max_workers=32) as pool:
+        answers = pool.map(lambda port: speaks_http(found[port][0], port), ports)
+        return [{"port": port, "program": found[port][1]} for port, web in zip(ports, answers) if web]
+
+
 def is_open_to_network(port: int) -> bool:
     """Whether others can reach this local port directly, past the sign-in."""
     try:

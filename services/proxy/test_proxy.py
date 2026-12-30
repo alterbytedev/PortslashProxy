@@ -369,6 +369,19 @@ class ProxyTest(unittest.TestCase):
             with self.subTest(backend=bad), self.assertRaises(Problem):
                 store.handle({"action": "add", "name": "bad", "backend": bad})
 
+    def test_running_apps(self):
+        silent = socket.socket()  # listens, but is no web app
+        silent.bind(("127.0.0.1", 0))
+        silent.listen()
+        self.addCleanup(silent.close)
+        ports = lambda: {app["port"] for app in store.handle({"action": "running"})["apps"]}
+        self.assertIn(self.app.server_port, ports())
+        self.assertNotIn(silent.getsockname()[1], ports())
+        # Never portslash itself: its dashboard answers HTTP too.
+        self.assertFalse(ports() & {self.port, self.dashboard.server_port})
+        self.add()
+        self.assertNotIn(self.app.server_port, ports())
+
     # --- The door of the dashboard
 
     def test_ctl(self):

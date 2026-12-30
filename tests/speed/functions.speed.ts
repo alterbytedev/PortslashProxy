@@ -20,9 +20,9 @@ process.env.DATABASE_URL = watch.url;
 afterAll(() => watch.close());
 
 type Service = Record<string, unknown>;
-// These two ask the proxy, never the database.
+// These ask the proxy.
 const services = await Promise.all(
-  globSync("src/**/*.service.ts").filter((file) => !/(proxy|address)\.service\.ts$/.test(file)).sort().map(async (file) => ({
+  globSync("src/**/*.service.ts").filter((file) => !/(proxy|address|app-watch)\.service\.ts$/.test(file)).sort().map(async (file) => ({
     name: file.replaceAll("\\", "/").split("/").pop()!.replace(".service.ts", ""),
     exports: (await import(/* @vite-ignore */ resolve(file))) as Service,
   }))
@@ -41,6 +41,7 @@ const CALLS: Record<string, ReturnType<typeof read>> = {
   "security-log.logSecurity": change(() => ["sign-in", { email: "a@example.com" }]),
   "security-log.listSecurityEvents": read(() => []),
   "security-log.listRecentSecurityEvents": read(() => []),
+  "user.listAdminIds": read(() => []),
   "error.recordError": change((n) => [new Error(`Broken ${String.fromCharCode(97 + n)}`), { source: "server", kind: "test" }], { scans: ["ErrorEvent"] }), // Clears out; the error log never gets large.
   "error.listErrorPage": read(() => [{ ...list, sort: "lastSeenAt", search: "person1" }], { scans: ["ErrorEvent"] }),
   "error.getErrorIssue": read(() => ["e1"]),

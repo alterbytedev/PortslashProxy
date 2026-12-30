@@ -21,7 +21,7 @@ import {
 import { useServerAction } from "@/hooks";
 import { saveRoute, testBackend } from "@/lib/server/route-actions";
 import { getAppHost, getRouteAddress, getRouteLabel } from "@/lib/route-address";
-import type { AppsDomain, ProxyRoute, ProxySettings } from "@/lib/types";
+import type { AppsDomain, ProxyRoute, ProxySettings, RunningApp } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
 import { routeSchema, type Access } from "@/lib/validation/route";
 
@@ -47,6 +47,8 @@ interface RoutePanelProps {
   settings: ProxySettings;
   apps: AppsDomain | null;
   origin: string;
+  /** Web apps on this server without a route, to pick from. */
+  running?: RunningApp[];
 }
 
 /** The choice, and what the address becomes. */
@@ -60,7 +62,7 @@ function AddressLabel({ title, address }: { title: string; address?: string }) {
 }
 
 /** Adds a route or changes one, the name included. */
-export function RoutePanel({ open, onClose, route, settings, apps, origin }: RoutePanelProps) {
+export function RoutePanel({ open, onClose, route, settings, apps, origin, running = [] }: RoutePanelProps) {
   const oldName = route && (route.name || "/");
   const [name, setName] = useState(oldName ?? "");
   const [backend, setBackend] = useState(route?.backend ?? "");
@@ -110,6 +112,17 @@ export function RoutePanel({ open, onClose, route, settings, apps, origin }: Rou
         >
           <Input value={backend} onChange={(event) => setBackend(event.target.value)} placeholder="4001" autoCapitalize="none" autoComplete="off" spellCheck={false} />
         </FormField>
+        {running.length > 0 && (
+          <div role="group" aria-label="Running on this server" className="flex flex-wrap items-center gap-2">
+            <span className="text-muted-foreground">Running now:</span>
+            {running.map(({ port, program }) => (
+              <Button key={port} variant="outline" size="sm" aria-pressed={backend === String(port)} onClick={() => setBackend(String(port))}>
+                {port}
+                {program && <span className="font-normal text-muted-foreground">{program}</span>}
+              </Button>
+            ))}
+          </div>
+        )}
         <fieldset className="space-y-2">
           <legend className="mb-2 font-medium">Web address</legend>
           <Choice

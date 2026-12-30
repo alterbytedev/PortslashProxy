@@ -9,6 +9,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/config/env", () => ({ env }));
 vi.mock("@/lib/server/rate-limit", async () => (await import("./mocks")).rateLimitMock({ deleteExpiredRateLimits: vi.fn(async () => 0) }));
 vi.mock("@/lib/server/services/error.service", () => ({ recordError: vi.fn() }));
+vi.mock("@/lib/server/services/app-watch.service", () => ({ watchApps: vi.fn() }));
 
 import { cronJobs } from "@/config/cron";
 import { GET } from "@/app/api/cron/[job]/route";

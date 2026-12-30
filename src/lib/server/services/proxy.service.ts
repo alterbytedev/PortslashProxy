@@ -3,7 +3,7 @@ import "server-only";
 import { connect } from "node:net";
 import { env } from "@/config/env";
 import { RuleError } from "@/lib/server/rules";
-import type { AppsDomain, ProxyRoute, ProxySettings, ServerAddress } from "@/lib/types";
+import type { AppsDomain, ProxyRoute, ProxySettings, RunningApp, ServerAddress } from "@/lib/types";
 import type { AddressForm, AppsForm, DefaultsForm } from "@/lib/validation/server";
 import type { RouteForm } from "@/lib/validation/route";
 
@@ -58,6 +58,11 @@ export function listRoutes() {
 /** Whether each backend answers, by the name of the route. */
 export async function getRouteStatus() {
   return (await ask<{ up: Record<string, boolean> }>({ action: "status" })).up;
+}
+
+/** Web apps on this server that have no route yet. */
+export async function listRunningApps() {
+  return (await ask<{ apps: RunningApp[] }>({ action: "running" })).apps;
 }
 
 export async function testBackend(backend: string) {

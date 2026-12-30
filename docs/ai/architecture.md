@@ -42,7 +42,7 @@ sign in, and their own account. See [backend.md](./backend.md).
 | `scripts/build-app.ts` | Builds, and packs source maps for the error log |
 | `setup.sh`, `scripts/install-dev.sh` | Set up a server and every new version on it, or a computer for development |
 | `scripts/reset-admin.ts` | What `portslash reset-admin` runs |
-| `src/middleware.ts` | Has to stand next to `app`, or it does not run while developing. Sign-in redirect for `/dashboard`, CORS for `/api` |
+| `src/proxy.ts` | Has to stand next to `app`, or it does not run while developing. Sign-in redirect for `/dashboard`, CORS for `/api` |
 | `next.config.ts` | Security headers for every page |
 | `services/proxy/` | Routes and Nginx, a program of its own, see [proxy.md](./proxy.md) |
 | `tests/unit`, `tests/component`, `tests/e2e` | Tests |

@@ -4,7 +4,7 @@ read_when: Public pages and forms without sign-in, a survey, a form for visitors
 
 # Public pages
 
-Pages outside `/dashboard` are open to everyone. `middleware` guards only `/dashboard` and `/api`, so a
+Pages outside `/dashboard` are open to everyone. `src/proxy.ts` guards only `/dashboard` and `/api`, so a
 public page checks nothing by itself: it must show only what its owner chose to show, and a form that
 anyone may send must limit how often it is sent.
 

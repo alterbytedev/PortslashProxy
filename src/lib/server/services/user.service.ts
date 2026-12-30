@@ -46,6 +46,13 @@ export function addUser(email: string, superAdmin: boolean): Promise<UserSummary
   return prisma.user.create({ data: { id: randomUUID(), name, email, emailVerified: false, superAdmin }, select: userSummarySelect });
 }
 
+/** Who to tell about the server itself. */
+export async function listAdminIds(): Promise<string[]> {
+  // All: a server has a few admins.
+  const admins = await prisma.user.findMany({ where: { superAdmin: true }, select: { id: true } });
+  return admins.map(({ id }) => id);
+}
+
 export function findUser(id: string) {
   return prisma.user.findUnique({ where: { id }, select: { id: true, email: true } });
 }

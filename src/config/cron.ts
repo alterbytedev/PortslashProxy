@@ -1,6 +1,7 @@
 import "server-only";
 
 import { deleteExpiredRateLimits } from "@/lib/server/rate-limit";
+import { watchApps } from "@/lib/server/services/app-watch.service";
 
 /**
  * Work that runs on a timer, by name. The pattern is cron: minute, hour, day, month, weekday.
@@ -15,4 +16,5 @@ export interface CronJobDefinition {
 
 export const cronJobs: readonly CronJobDefinition[] = [
   { name: "cleanup-rate-limits", pattern: "*/10 * * * *", run: deleteExpiredRateLimits },
+  { name: "watch-apps", pattern: "* * * * *", run: watchApps },
 ];

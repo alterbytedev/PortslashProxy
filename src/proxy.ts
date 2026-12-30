@@ -19,11 +19,11 @@ function addCors(request: NextRequest, response: NextResponse): NextResponse {
 }
 
 /**
- * Edge middleware for lightweight request gating and CORS on the API.
+ * Lightweight request gating and CORS on the API.
  * Full auth/session validation stays in server-side code. Security headers are
  * in next.config.ts, so that they cover every page.
  */
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isApiRoute = pathname.startsWith("/api/");
   const isProtectedRoute = pathname.startsWith("/dashboard");

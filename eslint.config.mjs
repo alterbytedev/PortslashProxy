@@ -23,6 +23,7 @@ const forbiddenServerOnlyImports = [
   "@/lib/server/stack-trace",
   "@/lib/server/services/access.service",
   "@/lib/server/services/address.service",
+  "@/lib/server/services/app-watch.service",
   "@/lib/server/services/email-config.service",
   "@/lib/server/services/proxy.service",
   "@/lib/server/services/user.service",

@@ -79,6 +79,16 @@ it("asks for a base path only on the shared address, and remembers the answer", 
   expect(saveRoute.mock.calls[0][1].get("keepPrefix")).toBeNull();
 });
 
+it("fills in the port of an app that runs", async () => {
+  await act(async () =>
+    root.render(<RoutePanel open onClose={() => undefined} settings={settings} apps={null} origin="https://home.test" running={[{ port: 4001, program: "node" }]} />)
+  );
+  const pick = [...document.querySelectorAll("button")].find((button) => button.textContent === "4001node")!;
+  await click(pick);
+  expect(pick.getAttribute("aria-pressed")).toBe("true");
+  expect(document.querySelector<HTMLInputElement>('input[name="backend"]')!.value).toBe("4001");
+});
+
 it("has no base path for the route on /", async () => {
   await show(domain, { ...shop, name: "", keep_prefix: false });
   expect(basePath()).toBeNull();

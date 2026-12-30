@@ -109,7 +109,7 @@ describe.runIf(hasGit)("the repository", () => {
       )
     );
     /** Next.js finds these by their name. */
-    const byName = /^src\/(middleware|instrumentation(-client)?)\.ts$|^src\/app\/(.*\/)?(page|layout|route|loading|error|global-error|not-found|template|default|icon|apple-icon|opengraph-image|sitemap|robots|manifest)\.tsx?$/;
+    const byName = /^src\/(proxy|instrumentation(-client)?)\.ts$|^src\/app\/(.*\/)?(page|layout|route|loading|error|global-error|not-found|template|default|icon|apple-icon|opengraph-image|sitemap|robots|manifest)\.tsx?$/;
     /** Offered for the next feature, also when the samples that show them are gone. See docs/ai/components.md. */
     const offered = /^src\/(components\/(ui\/|providers\/locale-switch)|hooks\/use-live-updates|lib\/server\/locale)/;
     const unused = code.filter((path) => path.startsWith("src/") && !byName.test(path) && !offered.test(path) && !used.has(path));
