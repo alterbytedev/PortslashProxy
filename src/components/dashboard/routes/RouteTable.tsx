@@ -25,16 +25,28 @@ import { removeRoute, setRouteEnabled } from "@/lib/server/route-actions";
 import { getRouteAddress, getRouteLabel } from "@/lib/route-address";
 import type { AppsDomain, ProxyRoute, ProxySettings, RunningApp } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
-import { DownApps } from "./DownApps";
+import { DownAppModal } from "./DownAppModal";
 import { RouteGuide } from "./RouteGuide";
 import { RoutePanel } from "./RoutePanel";
 
 const ACCESS_LABELS = { login: "Require login", password: "Password", public: "Public" };
 
-function RouteStatus({ route, up }: { route: ProxyRoute; up: boolean | undefined }) {
+function RouteStatus({ route, up, label, onAsk }: { route: ProxyRoute; up: boolean | undefined; label: string; onAsk: () => void }) {
   if (!route.enabled) return <Status tone="neutral">Off</Status>;
   if (up === undefined) return <Status tone="neutral">Checking</Status>;
-  return up ? <Status tone="success">Up</Status> : <Status tone="destructive">App not responding</Status>;
+  if (up) return <Status tone="success">Up</Status>;
+  return (
+    <span className="inline-flex items-center gap-3">
+      {/* A phone has no room for both: there the button says it, with the dot. */}
+      <span className="max-sm:hidden">
+        <Status tone="destructive">App not responding</Status>
+      </span>
+      <Button variant="outline" size="xs" aria-label={`See why ${label} is not responding`} onClick={onAsk}>
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-destructive sm:hidden" />
+        <span className="sm:hidden">Down:</span> See why
+      </Button>
+    </span>
+  );
 }
 
 interface RouteTableProps {
@@ -47,6 +59,8 @@ interface RouteTableProps {
 export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) {
   const [panel, setPanel] = useState<{ open: boolean; route?: ProxyRoute; count: number }>({ open: false, count: 0 });
   const [removing, setRemoving] = useState<ProxyRoute>();
+  /** The name of the route whose silent app is being looked into. */
+  const [asked, setAsked] = useState<string>();
   const [showsGuide, setShowsGuide] = useState(false);
   const [asksToRemove, setAsksToRemove] = useState(false);
   const { run, pending } = useServerAction();
@@ -68,7 +82,7 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
   const edit = (route?: ProxyRoute) => setPanel(({ count }) => ({ open: true, route, count: count + 1 }));
 
   const enabled = routes.filter((route) => route.enabled);
-  const silent = status ? enabled.filter(({ name }) => status[name] === false) : [];
+  const analyzed = routes.find(({ name }) => name === asked);
   /** A dash while the answer is on its way, never a zero that may be wrong. */
   const count = (up: boolean) => (status ? enabled.filter(({ name }) => status[name] === up).length : "–");
   const stats = [
@@ -107,7 +121,12 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
         </>
       ),
     },
-    { key: "status", header: "Status", mobile: "end", cell: (route) => <RouteStatus route={route} up={status?.[route.name]} /> },
+    {
+      key: "status",
+      header: "Status",
+      mobile: "end",
+      cell: (route) => <RouteStatus route={route} up={status?.[route.name]} label={getRouteLabel(apps, route)} onAsk={() => setAsked(route.name)} />,
+    },
   ];
 
   return (
@@ -125,7 +144,6 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
       ) : (
         <div className="space-y-4">
           <StatGroup items={stats} />
-          {silent.length > 0 && <DownApps routes={silent} apps={apps} checking={isFetching} onCheck={() => void refetch()} onEdit={edit} />}
           <div className="flex gap-2">
             <Button onClick={() => edit()}><Plus /> Add route</Button>
             <Button variant="outline" onClick={() => setShowsGuide(true)}><CircleQuestionMark /> How it works</Button>
@@ -182,6 +200,20 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
         apps={apps}
         origin={origin}
       />
+      {analyzed && (
+        <DownAppModal
+          route={analyzed}
+          apps={apps}
+          up={status?.[analyzed.name] === true}
+          checking={isFetching}
+          onCheck={() => void refetch()}
+          onClose={() => setAsked(undefined)}
+          onEdit={() => {
+            setAsked(undefined);
+            edit(analyzed);
+          }}
+        />
+      )}
       <SidePanel open={showsGuide} onOpenChange={setShowsGuide} title="Routes explained">
         <RouteGuide apps={apps} origin={origin} />
       </SidePanel>

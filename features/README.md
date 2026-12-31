@@ -33,7 +33,7 @@ to remember them.
 
 ## See where it breaks, and how to fix it
 
-"502 Bad Gateway" says little. portslash draws the way from your visitor to your app, marks the step that fails, and gives
+"502 Bad Gateway" says little. Choose **See why** next to the app, and portslash draws the way from your visitor to your app, marks the step that fails, and gives
 you the commands to check it, ready to copy.
 
 ![A diagram from visitor to portslash to the app, with the last step broken, and three steps to check](./images/not-responding.png)
@@ -41,6 +41,7 @@ you the commands to check it, ready to copy.
 - Shows at once whether the problem is in the app, not in the proxy
 - Other advice for an app on another device: its network and firewall
 - **Check again** without reloading the page
+- The list stays short, also when several apps are down
 
 ## Know before your visitors do
 

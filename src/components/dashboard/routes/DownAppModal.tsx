@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { AppWindow, Check, RefreshCw, UserRound, Waypoints, X, type LucideIcon } from "lucide-react";
-import { Button, CodeBlock, CopyButton, NativeSelect, NativeSelectOption } from "@/components/ui";
+import { Button, CodeBlock, CopyButton, Modal } from "@/components/ui";
 import { getRouteLabel } from "@/lib/route-address";
 import type { AppsDomain, ProxyRoute } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -69,73 +68,64 @@ function getSteps(backend: string) {
   ];
 }
 
-interface DownAppsProps {
-  /** At least one: the routes whose app does not answer. */
-  routes: ProxyRoute[];
+interface DownAppModalProps {
+  /** The route that was asked about. */
+  route: ProxyRoute;
   apps: AppsDomain | null;
+  /** The app answers again, since the question was asked. */
+  up: boolean;
   checking: boolean;
   onCheck: () => void;
-  onEdit: (route: ProxyRoute) => void;
+  onClose: () => void;
+  onEdit: () => void;
 }
 
-/** Shows where the way to an app breaks, and what to do about it. One app at a time. */
-export function DownApps({ routes, apps, checking, onCheck, onEdit }: DownAppsProps) {
-  const [picked, setPicked] = useState("");
-  const route = routes.find(({ name }) => name === picked) ?? routes[0];
+/** Shows where the way to an app breaks, and what to do about it. */
+export function DownAppModal({ route, apps, up, checking, onCheck, onClose, onEdit }: DownAppModalProps) {
   const label = getRouteLabel(apps, route);
   const where = new URL(route.backend).host;
 
   return (
-    <section aria-label="Apps that do not respond" className="space-y-4 rounded-lg border border-border p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="font-semibold wrap-anywhere">
-            {routes.length === 1 ? `${label} is not responding` : `${routes.length} apps are not responding`}
-          </h2>
-          <p className="text-muted-foreground">portslash works. The way stops between portslash and your app.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {routes.length > 1 && (
-            <NativeSelect aria-label="Which app" value={route.name} onChange={(event) => setPicked(event.target.value)}>
-              {routes.map((one) => (
-                <NativeSelectOption key={one.name} value={one.name}>
-                  {getRouteLabel(apps, one)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          )}
-          <Button variant="outline" size="sm" loading={checking} onClick={onCheck}>
+    <Modal
+      open
+      onOpenChange={onClose}
+      size="xl"
+      title={up ? `${label} answers again` : `${label} is not responding`}
+      description={up ? "The whole way works." : "portslash works. The way stops between portslash and your app."}
+      footer={
+        <>
+          <Button variant="outline" onClick={onEdit}>
+            Edit route
+          </Button>
+          <Button loading={checking} onClick={onCheck}>
             <RefreshCw /> Check again
           </Button>
-        </div>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        <ul className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+          <Stop icon={UserRound} title="Visitor" text={`Opens ${label}`} />
+          <Link text="Reaches portslash" />
+          <Stop icon={Waypoints} title="portslash" text="Running" />
+          <Link text={up ? "Answers" : "No answer"} broken={!up} />
+          <Stop icon={AppWindow} title={where} text={up ? "Your app is running" : "Your app is not answering"} broken={!up} />
+        </ul>
+
+        {!up && (
+          <ol className="grid gap-4 lg:grid-cols-3">
+            {getSteps(route.backend).map(({ title, text, command }, index) => (
+              <li key={title} className="min-w-0 space-y-1">
+                <p className="font-medium">
+                  {index + 1}. {title}
+                </p>
+                <p className="text-muted-foreground">{text}</p>
+                {command && <Command text={command} />}
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
-
-      <ul className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
-        <Stop icon={UserRound} title="Visitor" text={`Opens ${label}`} />
-        <Link text="Reaches portslash" />
-        <Stop icon={Waypoints} title="portslash" text="Running" />
-        <Link text="No answer" broken />
-        <Stop icon={AppWindow} title={where} text="Your app is not answering" broken />
-      </ul>
-
-      <ol className="grid gap-4 lg:grid-cols-3">
-        {getSteps(route.backend).map(({ title, text, command }, index) => (
-          <li key={title} className="min-w-0 space-y-1">
-            <p className="font-medium">
-              {index + 1}. {title}
-            </p>
-            <p className="text-muted-foreground">{text}</p>
-            {command && <Command text={command} />}
-          </li>
-        ))}
-      </ol>
-
-      <p className="text-muted-foreground">
-        The port is another one?{" "}
-        <Button variant="link" size="xs" onClick={() => onEdit(route)}>
-          Edit {label}
-        </Button>
-      </p>
-    </section>
+    </Modal>
   );
 }
