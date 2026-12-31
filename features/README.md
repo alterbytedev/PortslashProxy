@@ -1,0 +1,141 @@
+# portslash features
+
+**portslash is a free, open source web dashboard for an Nginx reverse proxy.** You have apps running on ports. portslash
+gives each one a web address, decides who may open it, and tells you when one stops. No Nginx files to edit, no Docker.
+
+[Get portslash on GitHub](https://github.com/alterbytedev/portslash-nginx-proxy)
+
+## Highlights
+
+- [Give an app a web address in seconds](#give-an-app-a-web-address-in-seconds)
+- [See where it breaks, and how to fix it](#see-where-it-breaks-and-how-to-fix-it)
+- [Know before your visitors do](#know-before-your-visitors-do)
+- [Put a sign-in in front of any app](#put-a-sign-in-in-front-of-any-app)
+- [Path or subdomain, your choice](#path-or-subdomain-your-choice)
+- [Works without a public IP address](#works-without-a-public-ip-address)
+- [Everything on one screen](#everything-on-one-screen)
+- [Know who changed what](#know-who-changed-what)
+- [On your phone too](#on-your-phone-too)
+
+---
+
+## Give an app a web address in seconds
+
+Type a name, pick the app, save. portslash lists the ports on your server where a web app is answering, so you do not have
+to remember them.
+
+![Adding a route: the running apps are offered as buttons, and the new web address is shown while you type](./images/add-route.png)
+
+- `localhost:4001` becomes `https://shop.example.com/` or `https://example.com/shop/`
+- Apps on this server, on another device in your network, or in a container
+- WebSocket and streaming work without a setting
+- Test the connection before you save
+
+## See where it breaks, and how to fix it
+
+"502 Bad Gateway" says little. portslash draws the way from your visitor to your app, marks the step that fails, and gives
+you the commands to check it, ready to copy.
+
+![A diagram from visitor to portslash to the app, with the last step broken, and three steps to check](./images/not-responding.png)
+
+- Shows at once whether the problem is in the app, not in the proxy
+- Other advice for an app on another device: its network and firewall
+- **Check again** without reloading the page
+
+## Know before your visitors do
+
+When an app stops answering, admins get a notification, and another one when it is back. A short restart stays quiet.
+
+![A notification that an app is not responding](./images/notification.png)
+
+- In the dashboard, and as a push notification on your phone or computer
+- Push needs an address with a trusted certificate: a domain or a tunnel
+
+## Put a sign-in in front of any app
+
+Many self-hosted tools have no login of their own. Turn on **Require login** and visitors sign in first.
+
+![The sign-in page that a visitor sees before a protected app](./images/sign-in.png)
+
+- **Require login**, **Password** for that one app, or **Public**
+- New apps require a login unless you choose otherwise
+- Two-factor sign-in, and passwords hashed with Argon2id
+- Your app receives the visitor's email address, if it wants to use it
+- Open something for a while only: "turn off by itself in 2 hours"
+
+## Path or subdomain, your choice
+
+Most tools give you one of the two. portslash does both, per app, and explains the difference inside the dashboard.
+
+![The built-in guide: how a request reaches your app, and the two kinds of web address](./images/how-it-works.png)
+
+- **Shared address:** `example.com/shop/`, needs nothing extra
+- **Own address:** `shop.example.com`, works with almost any app without changing it
+- Rename an app and let the old address redirect
+
+## Works without a public IP address
+
+A three-step wizard sets it up. Use your own domain, the IP address of the server, or a tunnel such as Tailscale Funnel
+or Cloudflare Tunnel. The command to run is shown, ready to copy.
+
+![The setup wizard with the choice of a tunnel and its command](./images/setup-address.png)
+
+- Certificates from Let's Encrypt for your own domain
+- A new address that does not work is undone by itself, so you cannot lock yourself out
+
+## Everything on one screen
+
+How many apps you have, which ones answer, which are open to everyone, and what changed lately.
+
+![The dashboard with five apps, their status, the server settings and recent activity](./images/routes.png)
+
+## Know who changed what
+
+Every change to a route, a setting or an account is written down, with sign-ins.
+
+![The activity log](./images/activity.png)
+
+## On your phone too
+
+<img src="./images/phone.png" width="300" alt="The dashboard on a phone">
+
+## Safe by design
+
+- A change that Nginx refuses is undone at once, and your other apps keep running
+- Sites that are in Nginx already stay as they are
+- When the dashboard is down, apps that require a login stay closed
+- The first change in a browser tab asks for your password
+- A backup of accounts and routes every night
+
+## For people who like the terminal
+
+```bash
+sudo portslash add shop 4001                  # ask to sign in, the default
+sudo portslash add preview 3000 --public --for 2h
+sudo portslash list
+sudo portslash status
+```
+
+The same rules as the dashboard, and it works when the dashboard is down.
+
+## Easy to install
+
+On Debian 12+ or Ubuntu 22.04+:
+
+```bash
+git clone https://github.com/alterbytedev/portslash-nginx-proxy.git
+cd portslash-nginx-proxy
+sudo ./setup.sh
+```
+
+It asks nothing, installs what is missing and prints a link to the wizard. MIT license.
+
+## Good to know
+
+- portslash is for web apps. It does not proxy plain TCP or UDP.
+- Apps on a shared address are not isolated from each other in the browser. Only add apps you trust, or give an app its
+  own address.
+
+---
+
+*The pictures show example data.*

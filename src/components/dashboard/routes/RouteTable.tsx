@@ -6,7 +6,6 @@ import { CircleQuestionMark, EllipsisVertical, Plus, Waypoints } from "lucide-re
 import { toast } from "sonner";
 import {
   Button,
-  Callout,
   ConfirmDialog,
   CopyButton,
   DataTable,
@@ -26,6 +25,7 @@ import { removeRoute, setRouteEnabled } from "@/lib/server/route-actions";
 import { getRouteAddress, getRouteLabel } from "@/lib/route-address";
 import type { AppsDomain, ProxyRoute, ProxySettings, RunningApp } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
+import { DownApps } from "./DownApps";
 import { RouteGuide } from "./RouteGuide";
 import { RoutePanel } from "./RoutePanel";
 
@@ -50,7 +50,7 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
   const [showsGuide, setShowsGuide] = useState(false);
   const [asksToRemove, setAsksToRemove] = useState(false);
   const { run, pending } = useServerAction();
-  const { data: status } = useQuery({
+  const { data: status, refetch, isFetching } = useQuery({
     // A change to a route asks again.
     queryKey: ["route-status", routes.map(({ name, backend }) => `${name} ${backend}`)],
     queryFn: () => apiFetch<Record<string, boolean>>("/api/routes/status"),
@@ -125,17 +125,7 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
       ) : (
         <div className="space-y-4">
           <StatGroup items={stats} />
-          {silent.length > 0 && (
-            <Callout variant="warning">
-              <p>
-                <strong>
-                  {silent.length === 1 ? `${getRouteLabel(apps, silent[0])} is not responding.` : `${silent.length} apps are not responding.`}
-                </strong>{" "}
-                Nothing answers where it runs. Start the app, then check that it uses the port under Runs at. An app on another device
-                has to listen on the network, not only on localhost.
-              </p>
-            </Callout>
-          )}
+          {silent.length > 0 && <DownApps routes={silent} apps={apps} checking={isFetching} onCheck={() => void refetch()} onEdit={edit} />}
           <div className="flex gap-2">
             <Button onClick={() => edit()}><Plus /> Add route</Button>
             <Button variant="outline" onClick={() => setShowsGuide(true)}><CircleQuestionMark /> How it works</Button>

@@ -11,6 +11,7 @@ One fact lives in one place. Link to it; do not repeat it.
 | Rules an agent must follow | `docs/ai/*.md` | table in `AGENTS.md`, by `npm run docs:sync` |
 | The steps of one kind of work, for an agent | `.agents/skills/<name>/SKILL.md` | `AGENTS.md` and `README.md`, by hand |
 | Explanations and how-to for people | `docs/guide/*.md` | `docs/README.md` |
+| What portslash does, to publish on a website, with pictures of example data only | `features/README.md` | `README.md` |
 | What one feature must do, and the tasks to build it | `SPEC.md` and `TASKS.md` in `docs/specs/<slug>` | nothing |
 
 ## Add or change a rule
@@ -50,7 +51,7 @@ made untrue, and add what is new. One fact in one place.
 
 | You changed | Update |
 | --- | --- |
-| What a screen or feature does, a setting, a command | The guide in `docs/guide`; the feature list in `README.md` when people can see it |
+| What a screen or feature does, a setting, a command | The guide in `docs/guide`; the feature list in `README.md` and `features/README.md` when people can see it |
 | A rule, a helper, a component, a pattern | The matching file in `docs/ai`. Replace the old rule, do not add a second one. Code examples there too |
 | The order of work, or what has to be asked first | The skill in `.agents/skills`, then `npm run docs:sync` |
 | A feature with a spec | `status`, the criteria and the technical approach of its `SPEC.md` |

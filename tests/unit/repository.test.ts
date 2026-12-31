@@ -31,6 +31,7 @@ const ROOT: Record<string, string> = {
   "vercel.json": "Timed jobs on Vercel, which reads them only here",
   "setup.sh": "Installs portslash on a server. The first thing people look for",
   docs: "Documents",
+  features: "What portslash does, with pictures, to publish on a website",
   "eslint.config.mjs": "Code style",
   "next.config.ts": "Next.js",
   "package-lock.json": "Exact versions of packages",

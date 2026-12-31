@@ -398,6 +398,8 @@ computer. How to set them up, and what each test covers: [Testing](./docs/guide/
 
 ## Documentation
 
+What it does, with pictures: [features](./features/README.md).
+
 | For | Start at |
 | --- | --- |
 | What portslash must do, and the plan | [The spec](./docs/specs/portslash/SPEC.md) |
