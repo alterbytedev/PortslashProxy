@@ -75,6 +75,21 @@ def is_taken(protocol: str, port: int) -> bool:
         return False
 
 
+def check_targets(state: dict, service: dict) -> None:
+    """A server on this machine that is portslash itself, or a public port of a service."""
+    own = own_ports(state["settings"])
+    public = {each["port"] for each in [*state["services"], service]}
+    for server in service["servers"]:
+        if not (backends.is_local(server["address"]) or server["address"] == backends.own_ip()):
+            continue
+        # The port of the tunnel believes what it is told about who the visitor is.
+        if server["port"] in own:
+            raise Problem(f"Port {server['port']} belongs to portslash itself.", "servers")
+        # Nginx would pass each connection on to itself, until it has no room for any other.
+        if server["port"] in public:
+            raise Problem(f"Port {server['port']} is a public port of a service, so this would go round in circles. Enter the port where the program listens.", "servers")
+
+
 def check_port(state: dict, service: dict, before: dict | None) -> None:
     port = service["port"]
     if service["enabled"] and port < firewall.lowest_port():
@@ -118,6 +133,7 @@ def set_fields(state: dict, service: dict, request: dict, before: dict | None) -
     if "enabled" in request:
         service["enabled"] = read_flag(request["enabled"], "enabled")
     check_port(state, service, before)
+    check_targets(state, service)
 
     if not service["enabled"]:
         return []

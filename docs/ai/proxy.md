@@ -32,6 +32,8 @@ without packages. It is the only thing that writes Nginx settings, and works whe
 - TCP and UDP are in `/etc/portslash/stream.conf`, not in the file of the web routes: a `stream` block stands next to
   `http`. Nginx reads it through `/etc/nginx/modules-enabled/90-portslash-stream.conf`, which `setup.sh` writes. Without
   that file there are no services. A service is open to anyone only when the request says `anyone`, never by an empty list.
+- A service never leads to a port of portslash (the tunnel port believes `X-Forwarded-For`) nor, on this machine, to a
+  public port of a service, which would go round in circles. `streams.check_targets` refuses both.
 - Nginx gets IP addresses, never names: it does not start when one name is unknown. `tick` follows a name that moves.
 - An app never gets a cookie that starts with `portslash.`, nor an `X-Portslash-User` that a visitor sent. The cookies of the dashboard need that prefix.
 - A route that needs a sign-in is closed when the dashboard does not answer. Never open.

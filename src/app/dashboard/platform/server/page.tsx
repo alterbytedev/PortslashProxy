@@ -12,6 +12,7 @@ import { requirePageAccess } from "@/lib/server/auth";
 import { findEmailConfig } from "@/lib/server/services/email-config.service";
 import { listRoutes, ProxyDownError } from "@/lib/server/services/proxy.service";
 import { getSiteConfig } from "@/lib/server/site-config";
+import { version } from "../../../../../package.json";
 
 export const metadata: Metadata = { title: "Server" };
 
@@ -46,6 +47,7 @@ export default async function ServerPage() {
       <SiteSettings siteConfig={siteConfig} />
       <EmailSettings saved={email} />
       {proxy && <BackupSettings />}
+      <p className="text-sm text-muted-foreground">portslash {version}</p>
     </Page>
   );
 }

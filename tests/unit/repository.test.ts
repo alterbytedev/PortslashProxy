@@ -23,6 +23,8 @@ const ROOT: Record<string, string> = {
   "CONTRIBUTING.md": "Shown by GitHub with a pull request",
   LICENSE: "MIT",
   "README.md": "Start for people",
+  "CHANGELOG.md": "What changed in each version. GitHub and people look for it here",
+  "SECURITY.md": "How to report a weak spot. GitHub reads it here",
   "components.json": "Settings of shadcn/ui",
   "docker-compose.yml": "PostgreSQL on your computer",
   "docker-compose.scale.yml": "Several copies of the app behind a load balancer, to try it",

@@ -22,6 +22,16 @@ HOME = Path("/opt/portslash")
 UNITS = {"m": 60, "h": 3600, "d": 86_400}
 
 
+def version() -> str:
+    """The one in package.json: of what setup.sh put on this server, or of the folder this file is in."""
+    for folder in (HOME / "current", *Path(__file__).resolve().parents[2:3]):
+        try:
+            return json.loads((folder / "package.json").read_text())["version"]
+        except (OSError, ValueError, KeyError):
+            continue
+    return "unknown"
+
+
 def read_time(text: str) -> int:
     match = re.fullmatch(r"([0-9]+)([mhd])", text)
     if not match:
@@ -68,6 +78,7 @@ def add_options(command: argparse.ArgumentParser) -> None:
 
 def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="portslash", description="Give a backend its own /name behind Nginx.")
+    parser.add_argument("--version", action="version", version=f"portslash {version()}")
     commands = parser.add_subparsers(dest="action", required=True, metavar="COMMAND")
     new = commands.add_parser("add", help="add a route: portslash add shop localhost:4001")
     new.add_argument("name")
@@ -179,6 +190,7 @@ def show_list(as_json: bool) -> None:
 
 def show_status() -> bool:
     state = store.handle({"action": "list"})
+    print(f"Version     {version()}")
     print(f"Address     {state['address']['url'] if state['address'] else 'not chosen yet'}/portslash")
     print(f"Tunnel      http://127.0.0.1:{state['settings']['tunnel_port']}")
     good = True

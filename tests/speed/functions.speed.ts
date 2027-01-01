@@ -38,7 +38,8 @@ const { prisma } = await import("@/lib/server/prisma");
 const smtp = { host: "smtp.example.com", port: 587, user: "u", pass: "p", from: "a@example.com" };
 /** `n` is another number every time, for changes that work only once on a row. */
 const CALLS: Record<string, ReturnType<typeof read>> = {
-  "security-log.logSecurity": change(() => ["sign-in", { email: "a@example.com" }]),
+  // Also clears out what is older than 90 days. Without the date, the planner expects that to be much of the table.
+  "security-log.logSecurity": change(() => ["sign-in", { email: "a@example.com" }], { scans: ["SecurityEvent"] }),
   "security-log.listSecurityEvents": read(() => []),
   "security-log.listRecentSecurityEvents": read(() => []),
   "user.listAdminIds": read(() => []),

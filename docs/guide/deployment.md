@@ -17,6 +17,8 @@ cd portslash-nginx-proxy
 sudo ./setup.sh
 ```
 
+For a released version instead of the newest code, run `git checkout v1.0.0` before `setup.sh`.
+
 It asks nothing, takes a few minutes, and ends with a link to the wizard. The wizard has three steps: your admin
 account, the address, and who can open new apps. Everything in it can be changed later under **Settings**.
 
@@ -97,13 +99,16 @@ restart of the server.
 ## Every day
 
 ```bash
-sudo portslash status                     # is everything running, and at which address
+sudo portslash status                     # the version, the address, and is everything running
 sudo portslash list                       # the routes
 sudo portslash reset-admin you@example.com   # nobody knows the password any more
 sudo journalctl -u portslash -f           # what the dashboard says
 
 # A new version. The old one stays when the new one does not work.
 cd portslash-nginx-proxy && git pull && sudo ./setup.sh
+
+# Or the newest release, when you installed one
+git fetch --tags && git checkout "$(git tag --sort=-v:refname | head -1)" && sudo ./setup.sh
 ```
 
 A new version only holds what is committed in Git.

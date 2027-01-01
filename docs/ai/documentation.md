@@ -11,6 +11,7 @@ One fact lives in one place. Link to it; do not repeat it.
 | Rules an agent must follow | `docs/ai/*.md` | table in `AGENTS.md`, by `npm run docs:sync` |
 | The steps of one kind of work, for an agent | `.agents/skills/<name>/SKILL.md` | `AGENTS.md` and `README.md`, by hand |
 | Explanations and how-to for people | `docs/guide/*.md` | `docs/README.md` |
+| What changed for users in a version; how to report a weak spot | `CHANGELOG.md`, `SECURITY.md` in the root | `README.md` |
 | What portslash does, to publish on a website, with pictures of example data only | `features/README.md` | `README.md` |
 | What one feature must do, and the tasks to build it | `SPEC.md` and `TASKS.md` in `docs/specs/<slug>` | nothing |
 

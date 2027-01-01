@@ -47,6 +47,8 @@ An app with an address of its own, on a domain for apps, has [its own spec](../o
 
 **Not goals:** load balancing, several servers, WAF, traffic charts, starting or stopping backends, TCP/UDP proxying, a free-form Nginx editor, managing tunnel software.
 
+Load balancing, several servers and TCP/UDP were added after version 0.1.0: see [their spec](../load-balancing/SPEC.md).
+
 ## 4. Main flows
 
 **Install**

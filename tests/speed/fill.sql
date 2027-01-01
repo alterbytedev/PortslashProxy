@@ -26,6 +26,9 @@ SELECT 'n' || n, CASE WHEN n % 20 = 0 THEN (SELECT id FROM "User" WHERE "superAd
        'Something happened', '/dashboard?from=' || n, now() - n * interval '1 minute'
 FROM generate_series(1, 100000) n;
 
+INSERT INTO "SecurityEvent" (id, action, email, "createdAt")
+SELECT 'se' || n, 'sign-in', 'person' || (n % 20000 + 1) || '@example.com', now() - n * interval '1 minute' FROM generate_series(1, 100000) n;
+
 INSERT INTO "ErrorIssue" (id, fingerprint, source, name, message, location, count, "firstSeenAt", "lastSeenAt")
 SELECT 'e' || n, 'f' || n, CASE WHEN n % 2 = 0 THEN 'server' ELSE 'browser' END, 'TypeError', 'Cannot read ' || n, 'src/app/page.tsx:' || n, 50,
        now() - interval '20 days', now() - n * interval '10 minutes'

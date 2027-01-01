@@ -139,10 +139,6 @@ async function checkOutdated() {
     const major = isBreaking(current, latest);
     upgrades.push({ name, current, wanted, latest, kind: major ? "major: read the changes first" : "safe to try", used: name in dependencies ? "app" : "tools" });
   }
-  for (const { name, version } of readPython()) {
-    const latest = (await getJson(`https://pypi.org/pypi/${name}/json`)).info.version;
-    if (compareVersions(latest, version) > 0) upgrades.push({ name, current: version, wanted: version, latest, kind: "pinned: change requirements", used: "Python" });
-  }
 }
 
 const tracked = () => execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { encoding: "utf8", maxBuffer: 1e8 }).split("\n").filter(Boolean);

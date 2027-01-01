@@ -16,6 +16,13 @@ Push and merge only when the user asked. Before a push to `main`: `npm run check
 GitHub runs `npm run check` and `npm run e2e:smoke` on every push (`.github/workflows/ci.yml`). It does
 **not** hold back an update: `git pull && sudo ./setup.sh` also takes a version that fails a test. Look at the result on GitHub after a push.
 
+## A version
+
+1. Raise `version` with `npm version 1.1.0 --no-git-tag-version`. The dashboard and `portslash --version` read it.
+2. Add what people notice to [CHANGELOG.md](../../CHANGELOG.md), and change the tag in the install commands of the README and [deployment.md](../guide/deployment.md).
+3. Run `npm run check:full`, then try `setup.sh` in a container with systemd: new, and over the release before.
+4. When the user says so: tag `v1.1.0` on `main`, push the tag, and make the release on GitHub with the changelog text.
+
 ## Database changes
 
 `setup.sh` makes a backup first, and the build runs the new migrations while the old version still runs.

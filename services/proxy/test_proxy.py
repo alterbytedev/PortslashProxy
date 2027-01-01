@@ -552,6 +552,9 @@ class StreamRuleTest(unittest.TestCase):
             ({"port": 70000}, "whole number"),
             ({"servers": []}, "at least one server"),
             ({"servers": ["192.0.2.1"]}, "with its port"),
+            ({"servers": ["8080"]}, "belongs to portslash"),
+            ({"servers": ["127.0.0.1:3000"]}, "belongs to portslash"),
+            ({"servers": ["15432"]}, "round in circles"),
             ({"servers": ["192.0.2.1:5; drop"]}, "without a path"),
             ({"servers": ["a b:1"]}, "without a path"),
             ({"allow": []}, "at least one IP address"),
@@ -567,6 +570,9 @@ class StreamRuleTest(unittest.TestCase):
         with self.assertRaises(Problem) as caught:
             self.change(new, **{**self.good, "name": "other"})
         self.assertIn("uses port 15432", str(caught.exception))
+        with self.assertRaises(Problem) as caught:
+            self.change(new, **{**self.good, "name": "other", "port": 15433, "servers": ["15432"]})
+        self.assertIn("round in circles", str(caught.exception))
         with socket.socket() as taken:
             taken.bind(("127.0.0.1", 0))
             taken.listen()

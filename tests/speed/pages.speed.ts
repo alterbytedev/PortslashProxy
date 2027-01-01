@@ -36,6 +36,15 @@ beforeAll(async () => {
 });
 afterAll(() => app?.stop());
 
+/** What a list answers when that is not 200, here without Nginx in front and without the proxy. */
+const ANSWERS: Record<string, number> = {
+  "/api/gate": 204,
+  // No cookie of an app goes along, so this times the refusal.
+  "/api/app/gate": 401,
+  "/api/routes/running": 503,
+  "/api/routes/status": 503,
+};
+
 function getExample(route: string): string {
   const example = EXAMPLES[route] ?? route;
   expect(example, "Add a row of this page to EXAMPLES in tests/speed/pages.speed.ts").not.toContain("[");
@@ -76,7 +85,7 @@ describe("lists of the API", () => {
   it.each(lists.flatMap((route) => [route, `${route}?_search=person1`]))("%s", async (path) => {
     const found = await measureBest(app.watch, async () => {
       const answer = await app.open(getExample(path));
-      expect(answer.status, `${path} does not answer`).toBe(200);
+      expect(answer.status, `${path} does not answer`).toBe(ANSWERS[path.split("?")[0]] ?? 200);
       await answer.text();
     });
     report(path, found.steps, found.queries, found.slowest, found.scans.join(" "));

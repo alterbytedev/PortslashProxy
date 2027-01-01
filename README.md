@@ -44,7 +44,9 @@ sudo ./setup.sh
 It asks nothing, installs what is missing (Nginx, PostgreSQL, Node.js, certbot) and prints a link. Open it, make your account and
 choose how people reach the server: **a domain, its IP address or a tunnel**. Then add your first route.
 
-Updating, backups, removing it: [On your server](./docs/guide/deployment.md).
+That installs the newest code. For a released version, run `git checkout v1.0.0` before `setup.sh`.
+
+Updating, backups, removing it: [On your server](./docs/guide/deployment.md). What changed: [CHANGELOG](./CHANGELOG.md).
 
 ## New here?
 
@@ -238,6 +240,7 @@ sudo portslash edit shop --also 4011,4012    # three copies take turns
 sudo portslash service-add db 15432 --to 5432 --allow 203.0.113.5   # TCP or UDP
 sudo portslash list
 sudo portslash status                     # is everything running?
+portslash --version
 sudo portslash reset-admin you@example.com
 ```
 
@@ -266,7 +269,7 @@ they are.
 ### Is it an alternative to Nginx Proxy Manager?
 
 It can be. portslash is installed directly on Debian or Ubuntu, without Docker, and can put apps below a path as well as on
-a subdomain. It does not proxy TCP or UDP streams.
+a subdomain. It also passes on TCP and UDP, to the IP addresses that you choose.
 
 ### Can I use it without a domain or a public IP address?
 
@@ -282,9 +285,11 @@ Yes. **Require login** asks visitors to sign in first, and **Only some people** 
 | --- | --- |
 | Core: routes, Nginx settings, access, the `portslash` command | Done |
 | Dashboard: routes, activity, accounts, settings, sign-in for apps | Done |
-| `setup.sh` and the wizard at `/portslash/setup` | Done, new |
-| An address of its own for an app, on your domain | Done, new |
-| Access per person | Later, when someone needs it |
+| `setup.sh` and the wizard at `/portslash/setup` | Done |
+| An address of its own for an app, on your domain | Done |
+| Several servers behind a route, and TCP and UDP | Done |
+| Only chosen people can open a route | Done |
+| Guest links with an end time, uptime history | Later |
 
 The plan and the reasons are in [the spec](./docs/specs/portslash/SPEC.md).
 
@@ -296,6 +301,7 @@ The plan and the reasons are in [the spec](./docs/specs/portslash/SPEC.md).
 - When the dashboard is down, apps with "Require login" stay closed.
 - An app that listens on all addresses can be reached around the proxy. The dashboard warns about it: let the app listen on `127.0.0.1`.
 - Passwords are hashed with Argon2id, and sign-in is rate limited. Two-factor sign-in is available.
+- Found a weak spot? See [SECURITY.md](./SECURITY.md).
 
 ## Development
 

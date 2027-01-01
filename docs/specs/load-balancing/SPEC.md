@@ -48,7 +48,7 @@ servers, for a web app (HTTP) and for another service (TCP or UDP), and the form
 | FR-2 | Servers take turns. "Keep each visitor on the same server" is a choice, by the address of the visitor, also behind a tunnel |
 | FR-3 | A server that fails is left out for 10 seconds and the others answer. A request that changes something is not sent twice |
 | FR-4 | A TCP or UDP service has a name, a protocol (TCP, UDP or both), a public port, 1 to 10 servers with a port, and on or off |
-| FR-5 | A public port that portslash or another program uses, and 22, 80 and 443, are refused at the field |
+| FR-5 | A public port that portslash or another program uses, and 22, 80 and 443, are refused at the field. So is a server that is a port of portslash or the public port of a service |
 | FR-6 | "Who can connect" is **Only these IP addresses** (chosen at first, at least one address or range) or **Anyone**, with a warning |
 | FR-7 | Choosing TCP or UDP hides the web address, base path, sign-in and web limits, and shows the address to connect to, such as `203.0.113.5:5432` |
 | FR-8 | `setup.sh` installs the Nginx module for TCP and UDP. Without it the choice says to run `setup.sh` again |

@@ -150,7 +150,7 @@ It asks nothing, installs what is missing and prints a link to the wizard. MIT l
 
 ## Good to know
 
-- portslash is for web apps. It does not proxy plain TCP or UDP.
+- TCP and UDP services have no sign-in and no web address: choose which IP addresses can connect.
 - Apps on a shared address are not isolated from each other in the browser. Only add apps you trust, or give an app its
   own address.
 
