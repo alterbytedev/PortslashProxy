@@ -142,7 +142,7 @@ Routes that you have already stay as they are.
 
   | Access | Who gets in | For |
   | --- | --- | --- |
-  | **Require login** (default) | People with an account on the dashboard | Apps without a sign-in of their own |
+  | **Require login** (default) | People with an account on the dashboard, or only the ones you pick | Apps without a sign-in of their own |
   | **Password** | Anyone with the username and password of that route | Sharing, scripts |
   | **Public** | Everyone | Apps with their own sign-in, or meant to be public |
 
@@ -260,7 +260,7 @@ Yes. Point a tunnel such as Tailscale Funnel to it, or use the IP address in you
 
 ### Can I add a login to an app that has none?
 
-Yes. **Require login** asks visitors to sign in first, and **Password** asks for a username and password of that route.
+Yes. **Require login** asks visitors to sign in first, and **Only some people** limits it to the accounts you pick, and **Password** asks for a username and password of that route.
 
 ## Status
 

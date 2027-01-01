@@ -1,19 +1,22 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const { saveRoute } = vi.hoisted(() => ({ saveRoute: vi.fn<(oldName: string | null, form: FormData) => Promise<{ success: boolean }>>() }));
+vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
 vi.mock("@/lib/server/route-actions", () => ({ saveRoute, testBackend: vi.fn() }));
 vi.mock("next/navigation", () => ({ unstable_rethrow: () => undefined, useRouter: () => ({ refresh: () => undefined }) }));
 vi.mock("next/link", () => ({ default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>, useLinkStatus: () => ({ pending: false }) }));
 
 import { RoutePanel } from "@/components/dashboard/routes/RoutePanel";
+import { apiFetch } from "@/lib/api";
 import type { AppsDomain, ProxyRoute, ProxySettings } from "@/lib/types";
 
 const settings: ProxySettings = { access: "login", max_upload_mb: 50, timeout: 60, tunnel_port: 8080, https_port: null };
 const domain: AppsDomain = { kind: "tunnel", domain: "example.com" };
 const shop: ProxyRoute = {
-  name: "shop", backend: "http://localhost:4001", access: "login", password: null, keep_prefix: true, own_address: false,
+  name: "shop", backend: "http://localhost:4001", access: "login", password: null, people: [], keep_prefix: true, own_address: false,
   enabled: true, max_upload_mb: null, timeout: null, expires_at: null, old_names: [],
 };
 
@@ -27,12 +30,16 @@ let container: HTMLElement;
 // The panel is drawn at the end of the page, outside the container.
 const radio = (value: "true" | "false") => document.querySelector<HTMLInputElement>(`input[name="ownAddress"][value="${value}"]`)!;
 const basePath = () => document.querySelector<HTMLInputElement>('input[name="keepPrefix"]');
+const render = (panel: React.ReactElement) =>
+  root.render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{panel}</QueryClientProvider>);
 const show = (apps: AppsDomain | null, route?: ProxyRoute) =>
-  act(async () => root.render(<RoutePanel open onClose={() => undefined} route={route} settings={settings} apps={apps} origin="https://home.test" />));
+  act(async () => render(<RoutePanel open onClose={() => undefined} route={route} settings={settings} apps={apps} origin="https://home.test" />));
 const click = (element: HTMLElement) => act(async () => element.click());
 const submit = () => act(async () => document.querySelector("form")!.requestSubmit());
 
 beforeEach(() => {
+  // jsdom has none. A form with an error looks for its field with it.
+  vi.stubGlobal("CSS", { escape: (text: string) => text });
   saveRoute.mockReset().mockResolvedValue({ success: true });
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
@@ -81,7 +88,7 @@ it("asks for a base path only on the shared address, and remembers the answer", 
 
 it("fills in the port of an app that runs", async () => {
   await act(async () =>
-    root.render(<RoutePanel open onClose={() => undefined} settings={settings} apps={null} origin="https://home.test" running={[{ port: 4001, program: "node" }]} />)
+    render(<RoutePanel open onClose={() => undefined} settings={settings} apps={null} origin="https://home.test" running={[{ port: 4001, program: "node" }]} />)
   );
   const pick = [...document.querySelectorAll("button")].find((button) => button.textContent === "4001node")!;
   await click(pick);
@@ -92,4 +99,36 @@ it("fills in the port of an app that runs", async () => {
 it("has no base path for the route on /", async () => {
   await show(domain, { ...shop, name: "", keep_prefix: false });
   expect(basePath()).toBeNull();
+});
+
+const limit = () => document.querySelector<HTMLInputElement>('input[name="limited"]')!;
+/** Lets the answer with the accounts arrive. */
+const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+
+it("sends the chosen people, without an account that was removed", async () => {
+  vi.mocked(apiFetch).mockResolvedValue(["Ann@example.com", "bob@example.com"]);
+  await show(domain, { ...shop, people: ["ann@example.com", "gone@example.com"] });
+  await settle();
+  expect(limit().checked).toBe(true);
+  await submit();
+  expect(saveRoute.mock.calls[0][1].get("limited")).toBe("true");
+  expect(saveRoute.mock.calls[0][1].getAll("people")).toEqual(["ann@example.com"]);
+});
+
+it("keeps the people when the accounts do not come", async () => {
+  vi.mocked(apiFetch).mockRejectedValue(new Error("down"));
+  await show(domain, { ...shop, people: ["ann@example.com"] });
+  await settle();
+  await submit();
+  expect(saveRoute.mock.calls[0][1].getAll("people")).toEqual(["ann@example.com"]);
+});
+
+it("does not save an empty list of some people", async () => {
+  vi.mocked(apiFetch).mockResolvedValue(["ann@example.com"]);
+  await show(domain, shop);
+  await click(limit());
+  await settle();
+  await submit();
+  expect(saveRoute).not.toHaveBeenCalled();
+  expect(document.body.textContent).toContain("Choose at least one person");
 });

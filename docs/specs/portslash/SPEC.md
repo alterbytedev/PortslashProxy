@@ -88,7 +88,7 @@ WebSocket and streaming work without a setting. Names: small letters, numbers an
 | **Public** | Anyone. For backends with their own sign-in, or that are meant to be public. The form shows a warning. |
 
 - Two roles: **Admin** manages everything, **Visitor** only opens "Require login" routes. Admins create accounts; public sign-up is off.
-- In the MVP every account opens every "Require login" route. Limiting a route to certain people comes in phase 3.
+- Every account opens a "Require login" route, unless the route names who may: [access per person](../access-per-person/SPEC.md).
 - The backend receives `X-Portslash-User` with the email address, if it wants to use it.
 
 ### 5.3 `setup.sh`

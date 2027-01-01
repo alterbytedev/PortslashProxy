@@ -42,6 +42,7 @@ const CALLS: Record<string, ReturnType<typeof read>> = {
   "security-log.listSecurityEvents": read(() => []),
   "security-log.listRecentSecurityEvents": read(() => []),
   "user.listAdminIds": read(() => []),
+  "user.listAccountEmails": read(() => []),
   "error.recordError": change((n) => [new Error(`Broken ${String.fromCharCode(97 + n)}`), { source: "server", kind: "test" }], { scans: ["ErrorEvent"] }), // Clears out; the error log never gets large.
   "error.listErrorPage": read(() => [{ ...list, sort: "lastSeenAt", search: "person1" }], { scans: ["ErrorEvent"] }),
   "error.getErrorIssue": read(() => ["e1"]),

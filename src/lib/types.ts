@@ -50,6 +50,8 @@ export interface ProxyRoute {
   backend: string;
   access: "login" | "password" | "public";
   password: { user: string } | null;
+  /** With "login", the only accounts that get in besides admins. Empty: every account. */
+  people: string[];
   keep_prefix: boolean;
   /** On `https://name.<domain for apps>/`, and not below a path. */
   own_address: boolean;

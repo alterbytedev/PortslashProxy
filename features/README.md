@@ -59,6 +59,7 @@ Many self-hosted tools have no login of their own. Turn on **Require login** and
 ![The sign-in page that a visitor sees before a protected app](./images/sign-in.png)
 
 - **Require login**, **Password** for that one app, or **Public**
+- **Only some people:** give a client the shop and keep the camera to yourself
 - New apps require a login unless you choose otherwise
 - Two-factor sign-in, and passwords hashed with Argon2id
 - Your app receives the visitor's email address, if it wants to use it

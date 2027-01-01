@@ -32,6 +32,8 @@ class Dashboard(test_proxy.Dashboard):
         if self.headers.get("RSC"):
             return self.reply(307, Location=self.path)  # as Next.js does
         if APP_SIGNED_IN in self.headers.get("Cookie", "") and self.headers["Host"] == SHOP:
+            if "ann@example.com" not in (self.headers.get("X-Portslash-Only") or "ann@example.com"):
+                return self.reply(403, X_Portslash_User="ann@example.com")
             return self.reply(204, X_Portslash_User="ann@example.com")
         return self.reply(401)
 
@@ -111,6 +113,15 @@ class AppsTest(unittest.TestCase):
         self.assertEqual((seen["headers"]["x-portslash-user"], seen["headers"]["cookie"].rstrip("; ")), ("ann@example.com", "a=1"))
         self.assertEqual(self.get("/own-401", Host=SHOP, Cookie=APP_SIGNED_IN)[2], "mine")
         self.assertEqual(self.get("/a", Host=SHOP, Cookie=APP_SIGNED_IN, RSC="1")[2]["headers"]["rsc"], "1")
+
+    def test_only_some_people(self):
+        self.add(access="login", people=["bob@example.com"])
+        status, _, text = self.get("/a", Host=SHOP, Cookie=APP_SIGNED_IN, X_Portslash_Only="ann@example.com")
+        self.assertEqual(status, 403)
+        self.assertIn("signed in as ann@example.com", text)
+        self.assertEqual(self.get("/a", Host=SHOP, Accept="text/html")[0], 302)
+        self.do("edit", name="shop", people=["ann@example.com"])
+        self.assertEqual(self.get("/a", Host=SHOP, Cookie=APP_SIGNED_IN)[0], 200)
 
     def test_public_app_gets_no_name_and_no_cookie_of_ours(self):
         self.add()

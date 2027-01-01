@@ -44,6 +44,9 @@ def add_options(command: argparse.ArgumentParser) -> None:
     access.add_argument("--login", action="store_const", const="login", dest="access", help="visitors sign in with a dashboard account")
     access.add_argument("--public", action="store_const", const="public", dest="access", help="anyone can open it")
     access.add_argument("--password", metavar="USER", dest="user", help="one username and password; asks for the password")
+    people = command.add_mutually_exclusive_group()
+    people.add_argument("--only", type=lambda text: text.split(","), dest="people", metavar="EMAILS", help="with --login, only these accounts and admins: ann@example.com,bob@example.com")
+    people.add_argument("--everyone", action="store_const", const=[], dest="people", help="with --login, every account (default)")
     place = command.add_mutually_exclusive_group()
     place.add_argument("--own-address", action="store_true", default=None, dest="own_address", help="https://name.example.com, for an app that has to be on /; see apps-domain")
     place.add_argument("--below-path", action="store_false", default=None, dest="own_address", help="/name/ on the shared address (default)")
@@ -134,7 +137,8 @@ def show_list(as_json: bool) -> None:
         state = "off" if not route["enabled"] else "up" if up[route["name"]] else "backend down"
         if route["enabled"] and route["expires_at"]:
             state += f", closes in {show_time(route['expires_at'] - time.time())}"
-        rows.append((show_address(route, told["apps"]), route["backend"], route["access"], state))
+        access = f"{route['access']} ({len(route['people'])})" if route["access"] == "login" and route["people"] else route["access"]
+        rows.append((show_address(route, told["apps"]), route["backend"], access, state))
     widths = [max(len(row[i]) for row in rows) for i in range(3)]
     for row in rows:
         print("  ".join([*(cell.ljust(width) for cell, width in zip(row, widths)), row[3]]))

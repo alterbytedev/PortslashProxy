@@ -53,6 +53,13 @@ export async function listAdminIds(): Promise<string[]> {
   return admins.map(({ id }) => id);
 }
 
+/** Who can be given access to an app. */
+export async function listAccountEmails(): Promise<string[]> {
+  // All: one short text for each account, and the picker shows a few at a time.
+  const accounts = await prisma.user.findMany({ orderBy: { email: "asc" }, select: { email: true } });
+  return accounts.map(({ email }) => email);
+}
+
 export function findUser(id: string) {
   return prisma.user.findUnique({ where: { id }, select: { id: true, email: true } });
 }

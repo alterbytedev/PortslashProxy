@@ -22,7 +22,10 @@ START = {
     "routes": [],
 }
 # What came later, for a route in an older file.
-ROUTE_START = {"own_address": False}
+# `people`: the only accounts that get in with "login", besides admins. Empty: every account.
+ROUTE_START = {"own_address": False, "people": []}
+# Both go into one header for the gate, which has a largest size.
+MOST_PEOPLE, MOST_PEOPLE_TEXT = 100, 6000
 
 
 def show_name(name: str) -> str:
@@ -69,6 +72,19 @@ def read_password(value: object) -> dict:
     made = subprocess.run(["openssl", "passwd", "-6", "-stdin"], input=password, capture_output=True, text=True, check=True)
     # The id names the file for Nginx. A new password is a new file, so going back is safe.
     return {"user": user, "hash": made.stdout.strip(), "id": secrets.token_hex(8)}
+
+
+def read_people(value: object) -> list[str]:
+    """Email addresses. They are written into the Nginx settings, so nothing that means something there."""
+    if not isinstance(value, list) or not all(isinstance(each, str) for each in value):
+        raise Problem("Enter email addresses.", "people")
+    people = sorted({each.lower() for each in value})
+    for each in people:
+        if len(each) > 254 or not re.fullmatch(r"[a-z0-9._+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+", each):
+            raise Problem(f"{each[:60]!r} is not an email address that can be used here.", "people")
+    if len(people) > MOST_PEOPLE or len(",".join(people)) > MOST_PEOPLE_TEXT:
+        raise Problem(f"Choose {MOST_PEOPLE} people at most, and fewer when their addresses are very long.", "people")
+    return people
 
 
 def find(state: dict, value: object) -> dict:
@@ -126,6 +142,8 @@ def set_fields(state: dict, route: dict, request: dict) -> list[str]:
         route["password"] = None
     elif not route["password"]:
         raise Problem("This kind of access needs a username and password.", "password")
+    if "people" in request:
+        route["people"] = read_people(request["people"])
     if "keep_prefix" in request:
         route["keep_prefix"] = read_flag(request["keep_prefix"], "keep_prefix")
     # None goes back to the setting for all routes.
@@ -148,12 +166,15 @@ def set_fields(state: dict, route: dict, request: dict) -> list[str]:
         seconds = request["expires_in"]
         route["expires_at"] = None if seconds is None else int(time.time()) + read_number(seconds, "expires_in", 60, 366 * 86_400)
 
+    warnings = []
+    if request.get("people") and route["access"] != "login":
+        warnings.append('The list of people only counts with "Require login".')
     if route["access"] != "public" and backends.is_local(route["address"]) and backends.is_open_to_network(route["port"]):
-        return [
+        warnings.append(
             f"Port {route['port']} can also be reached directly from the network, without this protection. "
             "Let the app listen on 127.0.0.1, or close the port in the firewall."
-        ]
-    return []
+        )
+    return warnings
 
 
 def add(state: dict, request: dict) -> tuple[dict, list[str]]:
@@ -248,7 +269,7 @@ def tick(state: dict, _request: dict) -> tuple[None, list[str]]:
 
 def show_all(state: dict) -> dict:
     """A backup. With the scrambled passwords, or it could not put them back."""
-    keep = ("name", "backend", "access", "own_address", "keep_prefix", "enabled", "max_upload_mb", "timeout", "old_names")
+    keep = ("name", "backend", "access", "people", "own_address", "keep_prefix", "enabled", "max_upload_mb", "timeout", "old_names")
     routes = [
         {**{key: route[key] for key in keep}, "password": route["password"] and {key: route["password"][key] for key in ("user", "hash")}}
         for route in state["routes"]
@@ -278,7 +299,7 @@ def load_all(state: dict, request: dict) -> tuple[None, list[str]]:
         name = read_name(each.get("name"))
         state["routes"] = [route for route in state["routes"] if route["name"] != name]
         try:
-            fields = {key: each[key] for key in ("backend", "own_address", "keep_prefix", "enabled", "max_upload_mb", "timeout") if key in each}
+            fields = {key: each[key] for key in ("backend", "people", "own_address", "keep_prefix", "enabled", "max_upload_mb", "timeout") if key in each}
             route, notes = add(state, {"name": name, "access": "public", **fields})
             route["access"] = read_access(each.get("access"))
             route["password"] = read_hash(each.get("password")) if route["access"] == "password" else None

@@ -75,12 +75,21 @@ def proxy(route: dict) -> str:
     return "\n".join(lines)
 
 
+def limited(route: dict) -> bool:
+    return route["access"] == "login" and bool(route["people"])
+
+
 def protection(route: dict, passwords: str) -> str:
     if route["access"] == "login":
-        gate = "/.portslash/gate" if route["own_address"] else f"/{RESERVED}/_gate"
+        gate = "/.portslash/gate"
+        if not route["own_address"]:
+            # A list of people is asked at a gate of its own.
+            gate = f"/{RESERVED}/_gate" + (f"/{route['name']}" if limited(route) else "")
         return (
             f"auth_request {gate};\nauth_request_set $portslash_user $upstream_http_x_portslash_user;\n"
-            "error_page 401 = @portslash_login;\nerror_page 500 = @portslash_login_down;\nerror_page 502 504 = @portslash_app_down;"
+            "error_page 401 = @portslash_login;\n"
+            + ("error_page 403 = @portslash_no_access;\n" if limited(route) else "")
+            + "error_page 500 = @portslash_login_down;\nerror_page 502 504 = @portslash_app_down;"
         )
     if route["access"] == "password":
         # The app gets no password that was meant for us.
@@ -95,6 +104,12 @@ def location(match: str, *body: str) -> str:
 VARIABLES = 'set $portslash_user "";\nset $portslash_prefix "";\nset $portslash_authorization $http_authorization;'
 LOGIN_DOWN = location("@portslash_login_down", f'return 503 "{message("Sign-in is not available right now", "Try again in a moment.")}";')
 APP_DOWN = location("@portslash_app_down", f'return 502 "{message("This app is not answering", "It may be starting or turned off. Try again in a moment.")}";')
+
+
+NO_ACCESS = location(
+    "@portslash_no_access",
+    f'return 403 "{message("You have no access to this app", "You are signed in as $portslash_user. Ask an admin to add you, or sign out on the dashboard and use another account.")}";',
+)
 
 
 def write_passing_on(headers: str) -> str:
@@ -170,11 +185,18 @@ def write_plain_http(domain: str, target: str | None = None) -> str:
     return f"server {{\n{indent(body, 4)}\n}}\n"
 
 
-def ask_gate(path: str, target: str) -> str:
-    """Only the cookie and the host go along: Next.js answers a header such as `RSC` of an app with a redirect."""
+def write_only(people: list[str]) -> str:
+    """Who the gate lets in. In pieces: Nginx takes no long value, and the dashboard reads the headers as one list."""
+    return "\n".join(f'proxy_set_header X-Portslash-Only "{",".join(people[i:i + 10])}";' for i in range(0, len(people), 10))
+
+
+def ask_gate(path: str, target: str, people: list[str] | None = None) -> str:
+    """Only the cookie and the host go along: Next.js answers a header such as `RSC` of an app with a redirect.
+    `X-Portslash-Only` is ours alone, as the headers of the visitor stay behind."""
     return location(
         f"= {path}", "internal;", f"proxy_pass {target};", "proxy_pass_request_body off;", "proxy_pass_request_headers off;",
         'proxy_set_header Content-Length "";', "proxy_set_header Cookie $http_cookie;", "proxy_set_header Host $http_host;",
+        write_only(people or []),
         "proxy_connect_timeout 5s;", "proxy_read_timeout 10s;",
     )
 
@@ -207,11 +229,12 @@ def write_app(state: dict, route: dict, passwords: str) -> str:
         servers.append(write_app_server(state, host, location("/", "return 404;")))
     else:
         login = route["access"] == "login" and "\n\n".join([
-            ask_gate("/.portslash/gate", f"{dashboard}/gate"),
+            ask_gate("/.portslash/gate", f"{dashboard}/gate", route["people"]),
             # A ticket is in this address for a moment.
             location("^~ /.portslash/", "access_log off;", f"proxy_pass {dashboard}/;", headers),
             location("@portslash_login", "if ($portslash_page) { return 302 /.portslash/start$request_uri; }", "return 401;"),
             LOGIN_DOWN,
+            NO_ACCESS,
         ])
         servers.append(write_app_server(
             state, host, VARIABLES, write_passing_on(headers), login or "", APP_DOWN,
@@ -265,8 +288,13 @@ def write_config(state: dict, folder: Path, ask_for: str | None = None) -> str:
         location(f"^~ /{RESERVED}/", f"proxy_pass {dashboard};", HEADERS),
         ask_gate(f"/{RESERVED}/_gate", f"{dashboard}/{RESERVED}/api/gate"),
         location("@portslash_login", f"if ($portslash_page) {{ return 302 /{RESERVED}/open$request_uri; }}", "return 401;"),
+        *(
+            ask_gate(f"/{RESERVED}/_gate/{route['name']}", f"{dashboard}/{RESERVED}/api/gate", route["people"])
+            for route in state["routes"] if limited(route) and route["enabled"] and not route["own_address"]
+        ),
         LOGIN_DOWN,
         APP_DOWN,
+        NO_ACCESS,
         *(write_route(route, settings, passwords) for route in state["routes"] if not route["own_address"]),
         no_root,
     ] if part)

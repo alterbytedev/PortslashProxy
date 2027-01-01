@@ -76,12 +76,13 @@ def apply(state: dict, ask_for: str | None = None) -> None:
         if before is None:
             CONFIG.unlink(missing_ok=True)
         else:
-            replace(CONFIG, before, 0o644)
+            replace(CONFIG, before, 0o600)
 
     used = write_passwords(state)
     if state["settings"]["https_port"] or (state["apps"] and state["apps"]["kind"] == "direct"):
         address.make_own_certificate(FOLDER / "tls")
-    replace(CONFIG, nginx.write_config(state, FOLDER, ask_for), 0o644)
+    # Only root reads it: it has the addresses of people.
+    replace(CONFIG, nginx.write_config(state, FOLDER, ask_for), 0o600)
     try:
         test = subprocess.run(TEST, capture_output=True, text=True, timeout=30)
         if test.returncode != 0:

@@ -75,9 +75,12 @@ class Dashboard(Quiet):
             return self.reply(200, json.dumps({"dashboard": self.path, "cookie": self.headers.get("Cookie")}).encode())
         if self.headers.get("RSC"):
             return self.reply(307, Location=self.path)  # as Next.js does
-        if SIGNED_IN in self.headers.get("Cookie", ""):
-            return self.reply(204, X_Portslash_User="ann@example.com")
-        return self.reply(401)
+        if SIGNED_IN not in self.headers.get("Cookie", ""):
+            return self.reply(401)
+        only = self.headers.get_all("X-Portslash-Only")
+        if only and "ann@example.com" not in ",".join(only).split(","):
+            return self.reply(403, X_Portslash_User="ann@example.com")
+        return self.reply(204, X_Portslash_User="ann@example.com")
 
 
 class App(Quiet):
@@ -213,6 +216,53 @@ class ProxyTest(unittest.TestCase):
         self.assertEqual(self.get("/shop/own-401", Cookie=SIGNED_IN)[2], "mine")
         # The app is a Next.js app too: what its links send is for the app, not for the gate.
         self.assertEqual(self.get("/shop/a", Cookie=SIGNED_IN, RSC="1")[2]["headers"]["rsc"], "1")
+
+    def test_only_some_people(self):
+        self.add(access="login", people=["Bob@Example.com"])
+        self.add("mine", access="login", people=["ann@example.com"])
+        self.add("all", access="login")
+        status, _, text = self.get("/shop/a", Cookie=SIGNED_IN, Accept="text/html")
+        self.assertEqual(status, 403)
+        self.assertIn("signed in as ann@example.com", text)
+        # Nobody names the list but Nginx.
+        self.assertEqual(self.get("/shop/a", Cookie=SIGNED_IN, X_Portslash_Only="ann@example.com")[0], 403)
+        self.assertEqual(self.get("/shop/a", "POST", "x=1", Cookie=SIGNED_IN)[0], 403)
+        self.assertEqual(self.get("/portslash/_gate/shop", Cookie=SIGNED_IN)[0], 404)
+        self.assertEqual(self.get("/shop/a", Accept="text/html")[0], 302)
+        for path in ("/mine/", "/all/"):
+            self.assertEqual(self.get(path, Cookie=SIGNED_IN)[0], 200, path)
+        # The list stays with the route.
+        route = self.do("edit", name="shop", new_name="store")["route"]
+        self.assertEqual(route["people"], ["bob@example.com"])
+        self.assertEqual(self.get("/store/a", Cookie=SIGNED_IN)[0], 403)
+        self.do("edit", name="store", enabled=False)
+        self.do("edit", name="store", enabled=True)
+        backup = self.do("list") and store.handle({"action": "export"})["file"]
+        self.do("remove", name="store")
+        self.do("import", file=backup)
+        self.assertEqual(self.get("/store/a", Cookie=SIGNED_IN)[0], 403)
+        self.assertEqual(store.CONFIG.stat().st_mode & 0o077, 0)
+        # Another kind of access keeps the list, and says so when it is new.
+        self.assertIn("only counts", self.do("edit", name="store", access="public", people=["bob@example.com"])["warnings"][0])
+        self.assertEqual(self.get("/store/a")[0], 200)
+        self.do("edit", name="store", access="login", people=[])
+        self.assertEqual(self.get("/store/a", Cookie=SIGNED_IN)[0], 200)
+
+    def test_most_people(self):
+        people = [f"person-{i:03}.with.a.long.address@example.com" for i in range(100)]
+        self.add(access="login", people=[*people[:99], "ann@example.com"])
+        self.assertEqual(self.get("/shop/", Cookie=SIGNED_IN)[0], 200)
+        self.refused("100 people", "edit", name="shop", people=[*people, "one-more@example.com"])
+        self.refused("fewer", "edit", name="shop", people=[f"{i:03}{'x' * 90}@example.com" for i in range(100)])
+
+    def test_people_are_addresses_only(self):
+        self.add(access="login")
+        before = store.STATE.read_text(), store.CONFIG.read_text()
+        for bad in ('a@b.co"; return 200; #', "a$x@b.co", "a;@b.co", "a b@c.co", "a@b.co\n", "a\\@b.co", "nobody", "", 5):
+            with self.subTest(person=bad), self.assertRaises(Problem):
+                store.handle({"action": "edit", "name": "shop", "people": [bad]})
+        self.refused("email addresses", "edit", name="shop", people="ann@example.com")
+        self.assertEqual((store.STATE.read_text(), store.CONFIG.read_text()), before)
 
     def test_login_covers_every_way_in(self):
         self.add(access="login")

@@ -28,6 +28,8 @@ without packages. It is the only thing that writes Nginx settings, and works whe
 - Nginx gets IP addresses, never names: it does not start when one name is unknown. `tick` follows a name that moves.
 - An app never gets a cookie that starts with `portslash.`, nor an `X-Portslash-User` that a visitor sent. The cookies of the dashboard need that prefix.
 - A route that needs a sign-in is closed when the dashboard does not answer. Never open.
+- A route with `people` only lets those accounts and admins in. `nginx.py` names them to the gate in `X-Portslash-Only`,
+  which the visitor cannot send along. The Nginx file has those addresses, so only root reads it.
 - Secrets never go in an answer (`for_people`) or an argument of a command. Only `export`, the backup, has the passwords of routes, scrambled.
 - Only the port of the tunnel believes `X-Forwarded-For`. It listens on `127.0.0.1`. An app with an address of its own only gets the last one in it: a visitor can make up the ones before.
 - An app with an address of its own never shares a cookie with the dashboard, and no cookie is for the whole domain: other sites on it would get it. `/.portslash/` on its address is ours. Unknown names answer 404, never the dashboard.
@@ -46,6 +48,8 @@ without packages. It is the only thing that writes Nginx settings, and works whe
 | `src/lib/server/server-actions.ts`, `src/components/dashboard/server/` | The page Server: address, defaults, email, backup |
 | `src/lib/server/server-id.ts` | `SERVER_ID`, which `/api/health` shows: how "Test address" sees that a tunnel leads to this server and not to another |
 | `src/lib/server/setup-actions.ts`, `src/app/setup/` | The wizard, see [backend.md](./backend.md#the-wizard) |
+| `src/lib/route-access.ts` | `canOpen`: whether an account gets in. For the gate and the list of apps of a visitor |
+| `/api/routes/people` | For admins: the accounts to pick from, for "Only some people" |
 | `src/lib/server/gate.ts` | `getVisitor`: who may open an app that needs a sign-in. For the gate and `/open` alike, or visitors go round in circles. `getAppVisitor` is the same on the address of an app |
 | `src/lib/server/app-ticket.ts` | Signing in on the address of an app: random value, ticket, cookie. See [the spec](../specs/own-address/SPEC.md#signing-in) |
 | `src/lib/route-address.ts` | Where people open a route. Never put an address together somewhere else |
@@ -56,7 +60,7 @@ The dashboard checks a form only to help people. The rules stay in Python.
 
 | Address | Answer |
 | --- | --- |
-| `/portslash/api/gate` | `204` with `X-Portslash-User` when the visitor is signed in, else `401`. For every request of a protected app, so it has to be fast. Nginx sends only the cookie and the host: with a header such as `RSC` of an app, Next.js answers with a redirect |
+| `/portslash/api/gate` | `204` with `X-Portslash-User` when the visitor is signed in, else `401`, or `403` when the account is not in `X-Portslash-Only`, which Nginx shows as a page. For every request of a protected app, so it has to be fast. Nginx sends only the cookie and the host: with a header such as `RSC` of an app, Next.js answers with a redirect |
 | `/portslash/open/<path>` | Asks to sign in when needed, then sends the visitor to `/<path>` on this address, never to another site |
 | `/portslash/api/app/gate`, `start`, `enter` | The same for an app with an address of its own, which comes in as `Host`. Visitors see them as `/.portslash/` |
 | `/portslash/open-app` | Signs in when needed, and gives a ticket for one app that is there |

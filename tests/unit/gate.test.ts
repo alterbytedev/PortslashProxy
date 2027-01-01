@@ -17,6 +17,8 @@ import { GET as open } from "@/app/open/[[...path]]/route";
 import { APP_COOKIE, makePass, makeTicket, STATE_COOKIE } from "@/lib/server/app-ticket";
 
 const session = (emailVerified: boolean) => ({ user: { email: "ana@example.com", emailVerified }, session: { id: "s1" } });
+/** As Nginx asks, with the list of people of the route when it has one. */
+const askGate = (only?: string) => gate(new NextRequest("http://127.0.0.1:3000/api/gate", { headers: only ? { "x-portslash-only": only } : {} }));
 /** Next.js takes the base path off, as here. */
 const visit = async (path: string) =>
   (await open(new NextRequest(`http://127.0.0.1:3000/open${path}`))).headers.get("location");
@@ -24,7 +26,7 @@ const visit = async (path: string) =>
 beforeEach(() => void getSession.mockResolvedValue(session(true)));
 
 it("lets in who is signed in, and says who that is", async () => {
-  const response = await gate();
+  const response = await askGate();
   expect(response.status).toBe(204);
   expect(response.headers.get("x-portslash-user")).toBe("ana@example.com");
   expect(await visit("/shop/a%20b/?x=1&y=2")).toBe("http://localhost:3000/shop/a%20b/?x=1&y=2");
@@ -32,16 +34,23 @@ it("lets in who is signed in, and says who that is", async () => {
 
 it("keeps out who is not, or did not verify the address, and never in circles", async () => {
   getSession.mockResolvedValue(null);
-  expect((await gate()).status).toBe(401);
+  expect((await askGate()).status).toBe(401);
   expect(await visit("/shop/?a=1")).toBe("http://localhost:3000/portslash/login?callbackUrl=%2Fopen%2Fshop%2F%3Fa%3D1");
   getSession.mockResolvedValue(session(false));
-  expect((await gate()).status).toBe(401);
+  expect((await askGate()).status).toBe(401);
   expect(await visit("/shop/")).toBe("http://localhost:3000/portslash/verify-email");
+});
+
+it("says no access to an account that is not on the list, and never to an admin", async () => {
+  expect((await askGate("ana@example.com,bo@example.com")).status).toBe(204);
+  expect((await askGate("bo@example.com")).status).toBe(403);
+  getSession.mockResolvedValue({ user: { ...session(true).user, superAdmin: true }, session: { id: "s1" } });
+  expect((await askGate("bo@example.com")).status).toBe(204);
 });
 
 it("fails when it cannot know, so Nginx keeps the app closed", async () => {
   getSession.mockRejectedValue(new Error("database away"));
-  await expect(gate()).rejects.toThrow();
+  await expect(askGate()).rejects.toThrow();
 });
 
 it.each(["//evil.example/x", "/\\evil.example", "///evil.example"])("never leads to another site: %s", async (path) => {

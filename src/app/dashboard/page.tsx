@@ -6,6 +6,7 @@ import { Page } from "@/components/layout/Page";
 import { Callout } from "@/components/ui";
 import { env } from "@/config/env";
 import { getPermissions } from "@/lib/rbac";
+import { canOpen } from "@/lib/route-access";
 import { requirePageAccess } from "@/lib/server/auth";
 import { listRoutes, ProxyDownError } from "@/lib/server/services/proxy.service";
 import { listRecentSecurityEvents, SECURITY_ACTIONS, type SecurityAction } from "@/lib/server/services/security-log.service";
@@ -47,7 +48,8 @@ export default async function RoutesPage() {
           {list.routes.length > 0 && <RouteOverview settings={list.settings} apps={list.apps} origin={origin} activity={recent} />}
         </>
       ) : (
-        <AppList routes={list.routes.filter(({ enabled }) => enabled)} apps={list.apps} origin={origin} />
+        <AppList
+          routes={list.routes.filter(({ enabled, access, people }) => enabled && (access !== "login" || canOpen({ email: user.email, admin: false }, people)))} apps={list.apps} origin={origin} />
       )}
     </Page>
   );

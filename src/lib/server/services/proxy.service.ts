@@ -76,6 +76,8 @@ export function saveRoute(form: RouteForm, oldName?: string) {
   const fields = {
     backend: form.backend,
     access: form.access,
+    // Another kind of access keeps the list, for when it is "login" again.
+    ...(form.access === "login" && { people: form.limited ? form.people : [] }),
     // Without a password, the proxy keeps the one there is, or says that it needs one.
     ...(form.access === "password" && { password: { user: form.user ?? "", ...(form.password && { password: form.password }) } }),
     keep_prefix: form.keepPrefix,

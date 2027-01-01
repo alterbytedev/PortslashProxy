@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Button,
@@ -12,6 +13,7 @@ import {
   Input,
   Link,
   ModalActions,
+  MultiCombobox,
   NativeSelect,
   NativeSelectOption,
   PasswordInput,
@@ -19,6 +21,7 @@ import {
   SubmitButton,
 } from "@/components/ui";
 import { useServerAction } from "@/hooks";
+import { apiFetch } from "@/lib/api";
 import { saveRoute, testBackend } from "@/lib/server/route-actions";
 import { getAppHost, getRouteAddress, getRouteLabel } from "@/lib/route-address";
 import type { AppsDomain, ProxyRoute, ProxySettings, RunningApp } from "@/lib/types";
@@ -61,6 +64,51 @@ function AddressLabel({ title, address }: { title: string; address?: string }) {
   );
 }
 
+/** "Only some people", and who they are. */
+function PeopleFields({ limited, onLimitedChange, current }: { limited: boolean; onLimitedChange: (limited: boolean) => void; current: string[] }) {
+  const [people, setPeople] = useState(current);
+  const { data: accounts, isError } = useQuery({
+    queryKey: ["route-people"],
+    queryFn: () => apiFetch<string[]>("/api/routes/people"),
+    enabled: limited,
+  });
+
+  return (
+    <div className="space-y-2">
+      <Choice
+        type="checkbox"
+        name="limited"
+        value="true"
+        checked={limited}
+        onChange={(event) => onLimitedChange(event.target.checked)}
+        label="Only some people"
+        description="Admins can always open it."
+      />
+      {limited && accounts && (
+        <FormField name="people" label="People" hint="Accounts that can open this app.">
+          <MultiCombobox
+            name="people"
+            options={accounts.map((email) => ({ value: email.toLowerCase(), label: email }))}
+            value={people}
+            onValueChange={setPeople}
+            placeholder="Search by email"
+            emptyMessage="No account found. Add it under Accounts first."
+          />
+        </FormField>
+      )}
+      {/* Until the accounts are there, saving must keep the list: an empty one opens the app to everyone. */}
+      {limited && !accounts && (
+        <>
+          {people.map((email) => (
+            <input key={email} type="hidden" name="people" value={email} />
+          ))}
+          {isError ? <Callout variant="destructive">The accounts are not available now. Try again in a moment.</Callout> : <p className="text-muted-foreground">Loading accounts</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
 /** Adds a route or changes one, the name included. */
 export function RoutePanel({ open, onClose, route, settings, apps, origin, running = [] }: RoutePanelProps) {
   const oldName = route && (route.name || "/");
@@ -69,6 +117,7 @@ export function RoutePanel({ open, onClose, route, settings, apps, origin, runni
   const [ownAddress, setOwnAddress] = useState(route?.own_address ?? apps !== null);
   const [keepPrefix, setKeepPrefix] = useState(route?.keep_prefix ?? false);
   const [access, setAccess] = useState<Access>(route?.access ?? settings.access);
+  const [limited, setLimited] = useState((route?.people.length ?? 0) > 0);
   const { run, pending } = useServerAction();
   const plainName = name.trim().replaceAll("/", "");
   /** The route on /, which has no name. */
@@ -176,6 +225,7 @@ export function RoutePanel({ open, onClose, route, settings, apps, origin, runni
             <Choice key={value} type="radio" name="access" value={value} checked={access === value} onChange={() => setAccess(value)} {...choice} />
           ))}
         </fieldset>
+        {access === "login" && <PeopleFields limited={limited} onLimitedChange={setLimited} current={route?.people ?? []} />}
         {access === "public" && <Callout variant="warning">Everyone who finds this address can use the app.</Callout>}
         {access === "password" && (
           <div className="grid gap-4 sm:grid-cols-2">

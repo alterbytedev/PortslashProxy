@@ -114,6 +114,8 @@ export function MultiCombobox({
       name={name}
       multiple
       items={options}
+      // Typing finds the rest. Thousands of rows would make the list slow.
+      limit={50}
       value={selected}
       onValueChange={(next: ComboboxOption[]) => onValueChange(next.map((option) => option.value))}
       isItemEqualToValue={(a: ComboboxOption, b: ComboboxOption) => a.value === b.value}

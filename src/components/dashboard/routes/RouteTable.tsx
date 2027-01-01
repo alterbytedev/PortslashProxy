@@ -114,9 +114,9 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
       header: "Who can open it",
       mobile: "end-subtitle",
       sortValue: ({ access }) => access,
-      cell: ({ access, expires_at }) => (
+      cell: ({ access, people, expires_at }) => (
         <>
-          {ACCESS_LABELS[access]}
+          {access === "login" && people.length > 0 ? `${people.length} ${people.length === 1 ? "person" : "people"}` : ACCESS_LABELS[access]}
           {expires_at && <span className="text-muted-foreground">, until {formatDateTime(new Date(expires_at * 1000))}</span>}
         </>
       ),

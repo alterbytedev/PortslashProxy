@@ -100,6 +100,8 @@ const SMALL = [
   "toDay", "addDays", "addMonths", "getWeeks", "formatDate", "formatDateTime", "formatAgo", "daysFromNow", "formatBytes",
   "getFileKind", "isAccepted", "fieldError", "ownPath", "isAllowed", "isAdminRole", "cn", "connectPrompt", "runAction",
   "getRouteAddress", "getRouteLabel",
+  // A route has 100 people at most.
+  "canOpen",
   // At most 200 letters, or there is no code that large.
   "createQr",
 ];
