@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
-import { Toaster } from "sonner";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { WebVitals } from "@/components/providers/web-vitals";
-import { BackToTop } from "@/components/ui";
+import { BackToTop, Toaster } from "@/components/ui";
 import { env } from "@/config/env";
 import { siteConfig } from "@/config/site";
 import "./globals.css";
@@ -39,7 +38,7 @@ export default function RootLayout({
         <QueryProvider>{children}</QueryProvider>
         <BackToTop />
         <WebVitals />
-        <Toaster position="top-right" richColors />
+        <Toaster />
       </body>
     </html>
   );

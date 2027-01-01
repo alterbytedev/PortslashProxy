@@ -89,7 +89,7 @@ from `@/components/layout`, the charts and the two editors from `@/components/ui
 | Code, a key on the keyboard | `CodeBlock` or `InlineCode`, `Kbd` |
 | Line between two groups in a menu or bar | `Separator` |
 | Note the reader must not miss | `Callout` |
-| Result of an action | `toast` from `sonner` |
+| Result of an action | `toast` from `sonner`. It shows above an open dialog, by the one `Toaster` in the layout |
 | Navigation | `Link` or `ButtonLink`, never `next/link` |
 | Path to a page below a menu entry | `Breadcrumbs` |
 | Jump to a page of results | `PageNumbers`; `DataTable` has its own pager |

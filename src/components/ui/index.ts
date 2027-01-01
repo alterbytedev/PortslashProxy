@@ -114,6 +114,7 @@ export { Slider } from "./slider";
 export { CodeInput } from "./code-input";
 export { Combobox, MultiCombobox, type ComboboxOption } from "./combobox";
 export { CopyButton } from "./copy-button";
+export { Toaster } from "./toaster";
 export { Chip } from "./chip";
 export { ListGroup, ListGroupItem } from "./list-group";
 export { Carousel } from "./carousel";
