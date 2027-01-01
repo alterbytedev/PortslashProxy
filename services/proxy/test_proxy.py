@@ -31,6 +31,10 @@ os.environ |= {
     "PORTSLASH_NGINX_RELOAD": f"{RUN} -s reload",
     "PORTSLASH_STREAMS": str(FOLDER / "stream.conf"),
     "PORTSLASH_STREAMS_INCLUDE": str(FOLDER / "stream-include"),
+    # A firewall of its own, and no limit from the user that runs the tests.
+    "PORTSLASH_UFW": f"{sys.executable} {FOLDER}/ufw.py",
+    "PORTSLASH_UFW_SETTINGS": str(FOLDER / "ufw.conf"),
+    "PORTSLASH_LOWEST_PORT": "1",
 }
 # TCP and UDP need a module of Nginx that not every computer has.
 STREAM_MODULE = next((path for path in map(Path, ("/usr/lib/nginx/modules/ngx_stream_module.so", "/usr/lib64/nginx/modules/ngx_stream_module.so")) if path.exists()), None)
@@ -569,6 +573,69 @@ class StreamRuleTest(unittest.TestCase):
             with self.assertRaises(Problem) as caught:
                 self.change(self.state, **{**self.good, "port": taken.getsockname()[1]})
             self.assertIn("Another program", str(caught.exception))
+
+
+# Keeps the rules in a file, and writes them as `ufw show added` does.
+FAKE_UFW = """
+import sys
+from pathlib import Path
+file = Path(__file__).with_name("rules")
+rules = file.read_text().splitlines() if file.exists() else []
+words = sys.argv[1:]
+if words == ["show", "added"]:
+    print("\\n".join(["Added user rules:", *rules]))
+    sys.exit()
+delete = words[0] == "delete"
+words = words[delete:]
+if "comment" in words:
+    words = words[:words.index("comment")] + ["comment", "'portslash'"]
+plain = " ".join(["ufw", *words])
+rules = [rule for rule in rules if rule.split(" comment ")[0] != plain.split(" comment ")[0]]
+file.write_text("\\n".join(rules if delete else [*rules, plain]))
+"""
+
+
+class FirewallTest(unittest.TestCase):
+    def setUp(self):
+        FOLDER.mkdir(parents=True, exist_ok=True)
+        (FOLDER / "ufw.py").write_text(FAKE_UFW)
+        (FOLDER / "ufw.conf").write_text("ENABLED=yes\n")
+        (FOLDER / "rules").unlink(missing_ok=True)
+
+    def rules(self) -> list[str]:
+        return [line.split(" comment ")[0] for line in (FOLDER / "rules").read_text().splitlines()]
+
+    def service(self, **fields) -> dict:
+        return {"name": "db", "protocol": "tcp", "port": 15432, "allow": ["203.0.113.7/32"], "enabled": True, "servers": [], **fields}
+
+    def test_opens_and_closes_only_its_own(self):
+        (FOLDER / "rules").write_text("ufw allow 5000/tcp")
+        state = {"services": [self.service(), self.service(name="web", port=5000, allow=[])], "firewall": []}
+        self.assertEqual(store.firewall.sync(state), [])
+        self.assertEqual(self.rules(), ["ufw allow 5000/tcp", "ufw allow from 203.0.113.7 to any port 15432 proto tcp"])
+        state["services"] = [self.service(protocol="both", allow=["10.0.0.0/8"])]
+        store.firewall.sync(state)
+        self.assertEqual(self.rules(), ["ufw allow 5000/tcp", "ufw allow from 10.0.0.0/8 to any port 15432 proto tcp", "ufw allow from 10.0.0.0/8 to any port 15432 proto udp"])
+        state["services"] = [self.service(enabled=False)]
+        store.firewall.sync(state)
+        # The rule for 5000 was there before portslash.
+        self.assertEqual((self.rules(), state["firewall"]), (["ufw allow 5000/tcp"], []))
+
+    def test_off_and_broken(self):
+        (FOLDER / "ufw.conf").write_text("ENABLED=no\n")
+        state = {"services": [self.service()], "firewall": []}
+        self.assertEqual((store.firewall.sync(state), store.firewall.kind()), ([], "none"))
+        self.assertFalse((FOLDER / "rules").exists())
+        (FOLDER / "ufw.conf").write_text("ENABLED=yes\n")
+        (FOLDER / "ufw.py").write_text("import sys; sys.exit('no iptables')")
+        self.assertIn("could not be changed", store.firewall.sync(state)[0])
+
+    def test_low_ports_without_root(self):
+        os.environ["PORTSLASH_LOWEST_PORT"] = "1024"
+        self.addCleanup(os.environ.__setitem__, "PORTSLASH_LOWEST_PORT", "1")
+        with self.assertRaises(Problem) as caught:
+            store.streams.add({**store.routes.START, "services": []}, {"name": "dns", "port": 53, "servers": ["192.0.2.1:53"], "anyone": True})
+        self.assertIn("port 1024 or higher", str(caught.exception))
 
 
 def echo(kind: int) -> int:

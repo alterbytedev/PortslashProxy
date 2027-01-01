@@ -5,6 +5,7 @@ import ipaddress
 import subprocess
 
 import backends
+import firewall
 from problem import Problem
 from routes import MOST_SERVERS, own_ports, read_flag, read_name, read_number
 
@@ -76,6 +77,8 @@ def is_taken(protocol: str, port: int) -> bool:
 
 def check_port(state: dict, service: dict, before: dict | None) -> None:
     port = service["port"]
+    if service["enabled"] and port < firewall.lowest_port():
+        raise Problem(f"Nginx runs without root here, so use port {firewall.lowest_port()} or higher.", "port")
     if port in KEPT_PORTS or port in own_ports(state["settings"]):
         raise Problem(f"Port {port} is kept for SSH, web apps or portslash. Choose another one.", "port")
     # What Nginx holds for this service now is not taken by somebody else.
@@ -118,7 +121,8 @@ def set_fields(state: dict, service: dict, request: dict, before: dict | None) -
 
     if not service["enabled"]:
         return []
-    warnings = [f"Open port {service['port']} in the firewall of this server or your cloud, if it has one."]
+    # With ufw, portslash opens the port itself.
+    warnings = [] if firewall.kind() == "ufw" else [f"Open port {service['port']} in the firewall of this server or your cloud, if it has one."]
     for server in service["servers"]:
         if service["allow"] and backends.is_local(server["address"]) and backends.is_open_to_network(server["port"]):
             warnings.append(f"Port {server['port']} can also be reached directly from the network, past the list of IP addresses.")

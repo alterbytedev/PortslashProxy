@@ -7,8 +7,9 @@ import { Button, Callout, Choice, Form, FormField, Input, ModalActions, SubmitBu
 import { useServerAction } from "@/hooks";
 import { testBackend } from "@/lib/server/route-actions";
 import { saveService } from "@/lib/server/service-actions";
-import type { StreamService } from "@/lib/types";
+import type { StreamService, StreamSetup } from "@/lib/types";
 import { serviceSchema, type Protocol } from "@/lib/validation/service";
+import { PortNotes } from "./PortNotes";
 import { ServerFields } from "./ServerFields";
 
 const PROTOCOL_CHOICES: { value: Protocol; label: string; description: string }[] = [
@@ -17,18 +18,14 @@ const PROTOCOL_CHOICES: { value: Protocol; label: string; description: string }[
   { value: "both", label: "TCP and UDP", description: "One port for both, as DNS often has." },
 ];
 
-interface ServiceFieldsProps {
+interface ServiceFieldsProps extends StreamSetup {
   /** Left out: a new one. */
   service?: StreamService;
-  /** Whether setup.sh prepared Nginx for TCP and UDP. */
-  ready: boolean;
-  /** The name or IP address that people put before the port. */
-  host: string;
   onClose: () => void;
 }
 
 /** The form of a TCP or UDP service: a port, its servers, and who can connect. */
-export function ServiceFields({ service, ready, host, onClose }: ServiceFieldsProps) {
+export function ServiceFields({ service, ready, host, lowestPort, firewall, onClose }: ServiceFieldsProps) {
   const [protocol, setProtocol] = useState<Protocol>(service?.protocol ?? "tcp");
   const [port, setPort] = useState(service ? String(service.port) : "");
   const [servers, setServers] = useState(service?.servers ?? [""]);
@@ -60,9 +57,10 @@ export function ServiceFields({ service, ready, host, onClose }: ServiceFieldsPr
           <Choice key={value} type="radio" name="protocol" value={value} checked={protocol === value} onChange={() => setProtocol(value)} {...choice} />
         ))}
       </fieldset>
-      <FormField name="port" label="Public port" hint={port.trim() ? `People connect to ${host}:${port.trim()}` : "The port that people connect to, such as 15432."}>
+      <FormField name="port" label="Public port" hint={port.trim() ? `People connect to ${host}:${port.trim()}` : `The port that people connect to, such as 15432.${lowestPort > 1 ? ` At least ${lowestPort}.` : ""}`}>
         <Input inputMode="numeric" value={port} onChange={(event) => setPort(event.target.value)} placeholder="15432" />
       </FormField>
+      <PortNotes firewall={firewall} lowestPort={lowestPort} protocol={protocol} port={port} host={host} />
       <div className="space-y-2">
         <FormField name="servers" label="Servers" hint="Where it runs, with the port: 5432 on this server, or 192.168.1.20:5432. Several take turns.">
           <ServerFields value={servers} onChange={setServers} onTest={protocol === "udp" ? undefined : (server) => run(() => testBackend(server), "Connected. It answers")} testing={pending} from={1} keep={1} placeholder="192.168.1.20:5432" />

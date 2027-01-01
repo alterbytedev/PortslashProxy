@@ -22,6 +22,8 @@ START = {
     "routes": [],
     # TCP and UDP, see streams.py
     "services": [],
+    # The ufw rules that portslash added, see firewall.py
+    "firewall": [],
 }
 # What came later, for a route in an older file.
 # `people`: the only accounts that get in with "login", besides admins. Empty: every account.

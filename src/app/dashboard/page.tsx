@@ -51,7 +51,7 @@ export default async function RoutesPage() {
             apps={list.apps}
             origin={origin}
             services={list.services}
-            streams={{ ready: list.streams_ready, host: getServiceHost(list.address, list.server_ip) }}
+            streams={{ ready: list.streams_ready, host: getServiceHost(list.address, list.server_ip), lowestPort: list.lowest_port, firewall: list.firewall }}
           />
           {list.routes.length > 0 && <RouteOverview settings={list.settings} apps={list.apps} origin={origin} activity={recent} />}
         </>

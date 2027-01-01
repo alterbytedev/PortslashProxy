@@ -29,7 +29,7 @@ servers, for a web app (HTTP) and for another service (TCP or UDP), and the form
 - Weights, spare servers, and checks of a path on a timer (Nginx without a subscription has none).
 - TLS for TCP, choosing a service by its domain name, and sign-in for TCP or UDP.
 - Carrying TCP or UDP through a Cloudflare Tunnel.
-- Opening ports in the firewall of the server or of a cloud.
+- Opening ports in a firewall of a cloud or a router, or in `firewalld`: the form says how.
 
 ## Users & scenarios
 
@@ -54,6 +54,9 @@ servers, for a web app (HTTP) and for another service (TCP or UDP), and the form
 | FR-8 | `setup.sh` installs the Nginx module for TCP and UDP. Without it the choice says to run `setup.sh` again |
 | FR-9 | The `portslash` command can do the same, and a backup with import keeps it |
 | FR-10 | The admins hear when a server stops answering, and when it is back. UDP says "Cannot be checked" |
+| FR-11 | Where Nginx runs without root, the form says the lowest port, and a lower one is refused at the field |
+| FR-12 | With `ufw` on, portslash opens the port for the same addresses as the service, and closes it on delete, off, change and uninstall. It only removes rules that it added |
+| FR-13 | The form says which firewall it found, what portslash does, what is left to do, and how to check |
 
 ## Acceptance criteria
 
@@ -65,6 +68,7 @@ servers, for a web app (HTTP) and for another service (TCP or UDP), and the form
 | AC-4 | A used or forbidden port and an address with `;`, a quote, a space or a line break are refused, and nothing changes |
 | AC-5 | A login, own address and people list work on a route with several servers as on one |
 | AC-6 | A new admin can add either kind with a keyboard or a phone, without seeing a field that does not apply |
+| AC-7 | A rule that was in `ufw` before stays; one of portslash goes with its service |
 
 ## Technical approach (this repo)
 
@@ -72,6 +76,7 @@ servers, for a web app (HTTP) and for another service (TCP or UDP), and the form
 - **Proxy:** `routes.py` checks, `backends.py` reads addresses, `nginx.py` writes an `upstream` per route. TCP and UDP go
   to a second file with a `stream` block, included at the top level of Nginx by a file in `modules-enabled`. Both files
   are tested and put back together.
+- **Firewall:** `firewall.py` finds it and changes `ufw`. What it added is in `routes.json`.
 - **Validation:** `src/lib/validation/route.ts`, and `service.ts` for TCP and UDP.
 - **Services:** `proxy.service.ts`, `app-watch.service.ts`.
 - **API:** none new.

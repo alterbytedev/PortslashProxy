@@ -25,7 +25,7 @@ import { useServerAction } from "@/hooks";
 import { apiFetch } from "@/lib/api";
 import { saveRoute, testBackend } from "@/lib/server/route-actions";
 import { getAppHost, getRouteAddress, getRouteLabel } from "@/lib/route-address";
-import type { AppsDomain, ProxyRoute, ProxySettings, RunningApp, StreamService } from "@/lib/types";
+import type { AppsDomain, ProxyRoute, ProxySettings, RunningApp, StreamService, StreamSetup } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
 import { routeSchema, type Access } from "@/lib/validation/route";
 import { ServerFields } from "./ServerFields";
@@ -58,7 +58,7 @@ interface RoutePanelProps {
   /** A TCP or UDP service that changes. */
   service?: StreamService;
   /** What the form of a service needs. */
-  streams: { ready: boolean; host: string };
+  streams: StreamSetup;
 }
 
 /** The choice, and what the address becomes. */

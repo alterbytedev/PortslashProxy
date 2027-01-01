@@ -12,6 +12,7 @@ from pathlib import Path
 
 import address
 import backends
+import firewall
 import nginx
 import routes
 import streams
@@ -171,6 +172,15 @@ def set_address(state: dict, request: dict) -> dict:
     return {"url": wanted["url"], "token": token}
 
 
+def open_ports(state: dict) -> list[str]:
+    """After the change is in place: the firewall follows the services, and what portslash opened is remembered."""
+    before = state.get("firewall", [])
+    warnings = firewall.sync(state)
+    if state.get("firewall", []) != before:
+        replace(STATE, json.dumps(state, indent=2) + "\n", 0o600)
+    return warnings
+
+
 def read_only(action: object, request: dict) -> dict | None:
     if action == "list":
         state = load()
@@ -180,7 +190,7 @@ def read_only(action: object, request: dict) -> dict | None:
             "apps": state["apps"] and {key: state["apps"][key] for key in ("kind", "domain")},
             "routes": [routes.for_people(route) for route in state["routes"]],
             "services": [streams.for_people(service) for service in state["services"]],
-            "streams_ready": STREAMS_INCLUDE.exists(), "server_ip": backends.own_ip(),
+            "streams_ready": STREAMS_INCLUDE.exists(), "lowest_port": firewall.lowest_port(), "firewall": firewall.kind(), "server_ip": backends.own_ip(),
         }  # fmt: skip
     if action == "status":
         state = load()
@@ -216,7 +226,7 @@ def handle(request: object) -> dict:
     answer = read_only(action, request)
     if answer is not None:
         return answer
-    if action not in (*routes.ACTIONS, *streams.ACTIONS, "address", "confirm-address", "setup-open", "setup-close"):
+    if action not in (*routes.ACTIONS, *streams.ACTIONS, "address", "confirm-address", "close-firewall", "setup-open", "setup-close"):
         raise Problem(f"Unknown action: {action}")
 
     FOLDER.mkdir(parents=True, exist_ok=True)
@@ -228,6 +238,11 @@ def handle(request: object) -> dict:
         if action == "setup-close":
             wizard.close(FOLDER)
             return {}
+        if action == "close-firewall":
+            # For removing portslash: the services stay, their ports close.
+            warnings = firewall.sync(state, [])
+            replace(STATE, json.dumps(state, indent=2) + "\n", 0o600)
+            return {"warnings": warnings}
         if action == "address":
             return set_address(state, request)
         if action == "confirm-address":
@@ -241,7 +256,7 @@ def handle(request: object) -> dict:
             new = copy.deepcopy(state)
             service, warnings = streams.ACTIONS[action](new, request)
             apply(new)
-            return {"service": streams.for_people(service), "warnings": warnings}
+            return {"service": streams.for_people(service), "warnings": warnings + open_ports(new)}
         new, route, warnings = routes.change(state, request)
         if action == "import":
             warnings += streams.load_all(new, request["file"].get("services"))
@@ -252,6 +267,8 @@ def handle(request: object) -> dict:
         # The clock ticks every minute. Nginx only hears of it when something is different.
         if action != "tick" or new != state:
             apply(new)
+        if action in ("import", "tick"):
+            warnings += open_ports(new)
         if new["address"] and new["address"] != state["address"]:
             tell_dashboard(new["address"]["url"])
     if route and route["own_address"] and route["enabled"] and action != "remove" and new != state:

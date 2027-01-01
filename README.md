@@ -253,8 +253,9 @@ visitor on the same one.
 ### Can it pass on TCP or UDP, such as a database or DNS?
 
 Yes. Choose **Other service** when you add one: a public port, its servers, and the IP addresses that can connect. There
-is no sign-in and no web address for it, a Cloudflare Tunnel does not carry it, and you open the port in your firewall
-yourself. An installation from before this needs `sudo ./setup.sh` once.
+is no sign-in and no web address for it, and a Cloudflare Tunnel does not carry it. With `ufw`, portslash opens and
+closes the port itself; a firewall of your cloud or router you open yourself. An installation from before this needs
+`sudo ./setup.sh` once.
 
 ### Is there a web GUI for Nginx?
 

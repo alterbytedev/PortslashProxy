@@ -14,6 +14,7 @@ without packages. It is the only thing that writes Nginx settings, and works whe
 | `routes.py` | Every rule for a route: names, access, renaming, expiry. `change` gives a new state, or a `Problem` |
 | `backends.py` | Reading the address of a backend, looking it up, refusing internal ones, seeing if it answers, finding the web apps that run here (`running_apps`) |
 | `nginx.py` | The Nginx settings, made from the state |
+| `firewall.py` | Which firewall the server has, the lowest port that Nginx can take, and the `ufw` rules of the services. It only removes rules that are in `state["firewall"]` |
 | `streams.py` | The rules for TCP and UDP services: ports, servers, which IP addresses can connect |
 | `address.py` | How people reach the server: its IP address, a domain with a certificate, or a tunnel. A new one goes away after two minutes unless it is opened |
 | `wizard.py` | The key of `/portslash/setup`, saved as a hash |

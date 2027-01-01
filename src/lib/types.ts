@@ -76,6 +76,19 @@ export interface RouteStatuses {
   services: Record<string, boolean[]>;
 }
 
+/** The firewall on this server. `ufw`: portslash opens the ports itself. See services/proxy/firewall.py */
+export type Firewall = "ufw" | "ufw-manual" | "firewalld" | "none";
+
+/** What the form of a TCP or UDP service has to know about this server. */
+export interface StreamSetup {
+  /** Whether setup.sh prepared Nginx for TCP and UDP. */
+  ready: boolean;
+  /** The name or IP address that people put before the port. */
+  host: string;
+  lowestPort: number;
+  firewall: Firewall;
+}
+
 /** A port of this server that leads to one or more servers, over TCP or UDP. */
 export interface StreamService {
   name: string;

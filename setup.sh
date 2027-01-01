@@ -91,7 +91,7 @@ read_port() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["
 
 install_core() {
   mkdir -p "$CORE" /var/lib/portslash/challenges
-  cp "$SOURCE"/services/proxy/{address,backends,ctl,nginx,problem,routes,store,streams,wizard}.py "$SOURCE/services/proxy/portslash" "$CORE/"
+  cp "$SOURCE"/services/proxy/{address,backends,ctl,nginx,problem,routes,store,streams,firewall,wizard}.py "$SOURCE/services/proxy/portslash" "$CORE/"
   chmod 755 "$CORE/ctl.py" "$CORE/portslash"
   ln -sfn "$CORE/portslash" "$COMMAND"
   cp "$SOURCE"/services/proxy/systemd/* "$UNITS/"
@@ -294,6 +294,7 @@ TEXT
 
 uninstall() {
   step "Removing portslash"
+  if has portslash; then portslash close-firewall || true; fi
   systemctl disable -q --now portslash portslash-ctl.socket portslash-tick.timer portslash-backup.timer 2> /dev/null || true
   rm -f /etc/systemd/system/portslash.service /etc/systemd/system/portslash-ctl.socket /etc/systemd/system/portslash-ctl@.service
   rm -f /etc/systemd/system/portslash-tick.service /etc/systemd/system/portslash-tick.timer

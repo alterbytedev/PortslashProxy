@@ -23,7 +23,7 @@ import { useServerAction } from "@/hooks";
 import { apiFetch } from "@/lib/api";
 import { removeRoute, setRouteEnabled } from "@/lib/server/route-actions";
 import { getRouteAddress, getRouteLabel } from "@/lib/route-address";
-import type { AppsDomain, ProxyRoute, ProxySettings, RouteStatuses, RunningApp, StreamService } from "@/lib/types";
+import type { AppsDomain, ProxyRoute, ProxySettings, RouteStatuses, RunningApp, StreamService, StreamSetup } from "@/lib/types";
 import { cn, formatDateTime } from "@/lib/utils";
 import { DownAppModal } from "./DownAppModal";
 import { RouteGuide } from "./RouteGuide";
@@ -58,8 +58,7 @@ interface RouteTableProps {
   apps: AppsDomain | null;
   origin: string;
   services: StreamService[];
-  /** Whether setup.sh prepared Nginx for TCP and UDP, and what people put before a port. */
-  streams: { ready: boolean; host: string };
+  streams: StreamSetup;
 }
 
 export function RouteTable({ routes, settings, apps, origin, services, streams }: RouteTableProps) {

@@ -16,7 +16,7 @@ import { apiFetch } from "@/lib/api";
 import type { AppsDomain, ProxyRoute, ProxySettings } from "@/lib/types";
 
 const settings: ProxySettings = { access: "login", max_upload_mb: 50, timeout: 60, tunnel_port: 8080, https_port: null };
-const streams = { ready: true, host: "203.0.113.5" };
+const streams = { ready: true, host: "203.0.113.5", lowestPort: 1, firewall: "ufw" as const };
 const domain: AppsDomain = { kind: "tunnel", domain: "example.com" };
 const shop: ProxyRoute = {
   name: "shop", backend: "http://localhost:4001", access: "login", password: null, people: [], more: [], sticky: false, keep_prefix: true, own_address: false,
@@ -183,4 +183,16 @@ it("changes the form for TCP or UDP, and starts closed to all but chosen address
   await submit();
   expect(saveService.mock.calls[0][1].get("allow")).toBe("203.0.113.9");
   expect(saveRoute).not.toHaveBeenCalled();
+});
+
+it("says what is needed for the port to be reached on this server", async () => {
+  await act(async () =>
+    render(<RoutePanel streams={{ ...streams, lowestPort: 1024, firewall: "firewalld" }} open onClose={() => undefined} settings={settings} apps={null} origin="https://home.test" />)
+  );
+  await click(document.querySelectorAll<HTMLInputElement>('input[name="kind"]')[1]);
+  await type(field('input[name="port"]'), "5353");
+  expect(document.body.textContent).toContain("Cloud or router firewall?");
+  expect(document.body.textContent).toContain("use port 1024 or higher");
+  expect(document.body.textContent).toContain("--add-port=5353/tcp");
+  expect(document.body.textContent).toContain("nc -vz 203.0.113.5 5353");
 });

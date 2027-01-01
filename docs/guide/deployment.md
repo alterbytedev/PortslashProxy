@@ -74,8 +74,9 @@ sudo cloudflared service install
 
 ## TCP and UDP
 
-For a database, DNS or a game server: **Add route**, then **Other service**. Each one takes a public port of the server,
-which you open in the firewall yourself. A Cloudflare Tunnel does not carry it: people reach the server by its IP address,
+For a database, DNS or a game server: **Add route**, then **Other service**. Each one takes a public port of the server.
+With `ufw` on, portslash opens it for the chosen IP addresses and closes it again; with `firewalld`, or a firewall of a
+cloud or router, you open it yourself. The form says which applies. A Cloudflare Tunnel does not carry it: people reach the server by its IP address,
 or by a name that points straight at it. An installation from before this needs `sudo ./setup.sh` once, which adds the
 `libnginx-mod-stream` package of Nginx.
 

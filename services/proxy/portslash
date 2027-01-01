@@ -99,6 +99,7 @@ def make_parser() -> argparse.ArgumentParser:
         who.add_argument("--allow", type=lambda text: text.split(","), metavar="ADDRESSES", help="only these IP addresses and ranges can connect")
         who.add_argument("--anyone", action="store_true", default=None, help="anyone who reaches the port can connect")
     commands.add_parser("service-remove", help="delete a TCP or UDP service").add_argument("name")
+    commands.add_parser("close-firewall", help="for setup.sh --uninstall: close the ports that portslash opened")
     commands.add_parser("list", help="show all routes").add_argument("--json", action="store_true")
     commands.add_parser("status", help="is everything running, and at which address")
     commands.add_parser("wizard-link", help="a new link to the setup wizard, when the old one is lost")
@@ -215,6 +216,9 @@ def run_other(options: argparse.Namespace) -> bool:
         print(f"Done: {store.handle({**vars(options), 'sure': True})['url']}")
     elif options.action == "apps-domain":
         show_apps_domain(options)
+    elif options.action == "close-firewall":
+        for warning in store.handle({"action": "close-firewall"})["warnings"]:
+            print(f"Note: {warning}")
     elif options.action == "install":
         store.handle({**vars(options), "action": "settings"})
     else:

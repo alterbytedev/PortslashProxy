@@ -79,6 +79,7 @@ A database, DNS or a game server: give it a public port, and choose which IP add
 
 - TCP, UDP or both, with up to 10 servers that take turns
 - Closed to all but the addresses you enter, unless you say that anyone can connect
+- With `ufw`, the port opens and closes by itself
 
 ## Path or subdomain, your choice
 

@@ -3,7 +3,7 @@ import "server-only";
 import { connect } from "node:net";
 import { env } from "@/config/env";
 import { RuleError } from "@/lib/server/rules";
-import type { AppsDomain, ProxyRoute, ProxySettings, RouteStatuses, RunningApp, ServerAddress, StreamService } from "@/lib/types";
+import type { AppsDomain, Firewall, ProxyRoute, ProxySettings, RouteStatuses, RunningApp, ServerAddress, StreamService } from "@/lib/types";
 import type { AddressForm, AppsForm, DefaultsForm } from "@/lib/validation/server";
 import type { RouteForm } from "@/lib/validation/route";
 import type { ServiceForm } from "@/lib/validation/service";
@@ -54,6 +54,9 @@ export function listRoutes() {
     services: StreamService[];
     /** Whether setup.sh prepared Nginx for TCP and UDP. */
     streams_ready: boolean;
+    /** Lower ports are kept for root, which Nginx may not have. */
+    lowest_port: number;
+    firewall: Firewall;
     /** The address of this server on its network. */
     server_ip: string;
     /** Until when someone has to open the new address, as Unix counts. */
