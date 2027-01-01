@@ -61,10 +61,15 @@ def is_up(address: str, port: int) -> bool:
         return False
 
 
-def which_are_up(routes: list[dict]) -> dict[str, bool]:
+def which_are_up(routes: list[dict]) -> dict:
+    """`up`: whether a route answers, by its name. `servers`: for a route with several, each of them, the first one first."""
+    asked = [(route["name"], server) for route in routes for server in [route, *route["more"]]]
     with ThreadPoolExecutor(max_workers=64) as pool:
-        states = pool.map(lambda route: is_up(route["address"], route["port"]), routes)
-        return dict(zip([route["name"] for route in routes], states))
+        states = pool.map(lambda entry: is_up(entry[1]["address"], entry[1]["port"]), asked)
+        found: dict[str, list[bool]] = {}
+        for (name, _), state in zip(asked, states):
+            found.setdefault(name, []).append(state)
+    return {"up": {name: any(states) for name, states in found.items()}, "servers": {name: states for name, states in found.items() if len(states) > 1}}
 
 
 # Where a program listens when `localhost:port` reaches it, and where to ask it then.

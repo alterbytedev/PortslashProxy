@@ -48,6 +48,10 @@ export interface RunningApp {
 export interface ProxyRoute {
   name: string;
   backend: string;
+  /** The other servers, which take turns with `backend`. */
+  more: string[];
+  /** A visitor stays on the same server. */
+  sticky: boolean;
   access: "login" | "password" | "public";
   password: { user: string } | null;
   /** With "login", the only accounts that get in besides admins. Empty: every account. */
@@ -62,6 +66,12 @@ export interface ProxyRoute {
   /** In seconds, as Unix counts. */
   expires_at: number | null;
   old_names: string[];
+}
+
+/** Which routes answer now. `servers`: each server of a route with several, `backend` first. */
+export interface RouteStatuses {
+  up: Record<string, boolean>;
+  servers: Record<string, boolean[]>;
 }
 
 /** What a route has when it says nothing else. */

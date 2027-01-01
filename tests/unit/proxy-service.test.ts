@@ -30,12 +30,12 @@ afterAll(() => {
   rmSync(folder, { recursive: true });
 });
 
-const form = { name: "shop", backend: "4001", access: "login", limited: false, people: [] as string[], redirect: true, keepPrefix: false, ownAddress: true, expires: "never" } as const;
+const form = { name: "shop", backend: "4001", access: "login", limited: false, people: [] as string[], more: ["4002", ""] as string[], sticky: true, redirect: true, keepPrefix: false, ownAddress: true, expires: "never" } as const;
 
 it("adds a route, and changes one with its name in the same request", async () => {
   answer = '{"ok":true,"route":{"name":"shop"},"warnings":["open port"]}\n';
   expect((await saveRoute(form)).warnings).toEqual(["open port"]);
-  expect(asked).toEqual({ action: "add", name: "shop", backend: "4001", access: "login", people: [], keep_prefix: false, own_address: true, max_upload_mb: null, timeout: null, expires_in: null });
+  expect(asked).toEqual({ action: "add", name: "shop", backend: "4001", access: "login", people: [], more: ["4002"], sticky: true, keep_prefix: false, own_address: true, max_upload_mb: null, timeout: null, expires_in: null });
   await saveRoute({ ...form, access: "password", user: "ana", expires: "keep" }, "old");
   expect(asked).toMatchObject({ action: "edit", name: "old", new_name: "shop", redirect: true, password: { user: "ana" } });
   expect(asked).not.toHaveProperty("expires_in");

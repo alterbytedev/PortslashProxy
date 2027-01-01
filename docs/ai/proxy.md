@@ -25,6 +25,8 @@ without packages. It is the only thing that writes Nginx settings, and works whe
 
 - `/etc/portslash/routes.json` is the truth. The Nginx file is made from it: never read it back, never edit it. The database holds no routes.
 - Check a value in `routes.py` or `backends.py`, once, before it is in the state. `nginx.py` puts it in the settings without looking. Use `re.fullmatch`: `$` also accepts a line break.
+- A route has its first server in `backend` and the others in `more`; `routes.servers(route)` is all of them. With several,
+  `nginx.py` writes an `upstream`, and `localhost` becomes `127.0.0.1` there. With one, there is none.
 - Nginx gets IP addresses, never names: it does not start when one name is unknown. `tick` follows a name that moves.
 - An app never gets a cookie that starts with `portslash.`, nor an `X-Portslash-User` that a visitor sent. The cookies of the dashboard need that prefix.
 - A route that needs a sign-in is closed when the dashboard does not answer. Never open.

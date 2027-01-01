@@ -1,7 +1,7 @@
 ---
 title: "Load Balancing"
 slug: "load-balancing"
-status: ready
+status: implementing
 created: "2027-01-01"
 updated: "2027-01-01"
 owner: ""
@@ -93,7 +93,7 @@ servers, for a web app (HTTP) and for another service (TCP or UDP), and the form
 
 ## Definition of done
 
-- [ ] Stage 1: web apps with several servers (FR-1 to FR-3, AC-1, AC-2, AC-5).
+- [x] Stage 1: web apps with several servers (FR-1 to FR-3, AC-1, AC-2, AC-5).
 - [ ] Stage 2: TCP and UDP (FR-4 to FR-10, AC-3, AC-4, AC-6).
 - [ ] `npm run check` and `npm run test:proxy` pass, and `setup.sh` was tried in a container with systemd.
 

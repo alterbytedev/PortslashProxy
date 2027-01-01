@@ -65,6 +65,14 @@ Many self-hosted tools have no login of their own. Turn on **Require login** and
 - Your app receives the visitor's email address, if it wants to use it
 - Open something for a while only: "turn off by itself in 2 hours"
 
+## Share the work between several servers
+
+Add another server to a route, and they take turns. One stops? The others take over, and you get a notification.
+
+- Up to 10 servers for one web app, on this server or others in your network
+- "Keep each visitor on the same server" for apps that need it
+- The list shows how many are running, such as "2 of 3"
+
 ## Path or subdomain, your choice
 
 Most tools give you one of the two. portslash does both, per app, and explains the difference inside the dashboard.

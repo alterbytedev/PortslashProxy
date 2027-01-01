@@ -17,6 +17,9 @@ export const routeSchema = z
   .object({
     name,
     backend: backendSchema,
+    /** Other servers that take turns with `backend`. An empty field counts as none. */
+    more: z.array(z.string().trim().max(300)).max(9, "A route has 10 servers at most"),
+    sticky: z.boolean(),
     access: z.enum(ACCESS, "Choose who can open it"),
     /** With "login": only the people in `people`, and admins. */
     limited: z.boolean(),

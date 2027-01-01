@@ -2,7 +2,7 @@
 
 The work of [SPEC.md](./SPEC.md), in two stages. Each stage is reviewed and pushed on its own.
 
-## [ ] 1. A web app with several servers
+## [x] 1. A web app with several servers
 
 - **Proves:** AC-1, AC-2, AC-5
 - **Check:** `npm run check`

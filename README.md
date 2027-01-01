@@ -234,6 +234,7 @@ sudo portslash add preview 3000 --public --for 2h
 sudo portslash rename shop store
 sudo portslash apps-domain example.com    # once, for apps with an address of their own
 sudo portslash add wiki 4002 --own-address   # https://wiki.example.com/
+sudo portslash edit shop --also 4011,4012    # three copies take turns
 sudo portslash list
 sudo portslash status                     # is everything running?
 sudo portslash reset-admin you@example.com
@@ -242,6 +243,11 @@ sudo portslash reset-admin you@example.com
 More: [the proxy](./docs/ai/proxy.md).
 
 ## Questions people ask
+
+### Can it balance the load over several servers?
+
+Yes, for web apps. Give a route up to 10 servers: they take turns, and when one stops the others take over. You can keep
+each visitor on the same one. TCP and UDP services cannot go through portslash yet.
 
 ### Is there a web GUI for Nginx?
 

@@ -74,6 +74,8 @@ interface DownAppModalProps {
   apps: AppsDomain | null;
   /** The app answers again, since the question was asked. */
   up: boolean;
+  /** Each server of a route with several, `backend` first. */
+  servers?: boolean[];
   checking: boolean;
   onCheck: () => void;
   onClose: () => void;
@@ -81,17 +83,23 @@ interface DownAppModalProps {
 }
 
 /** Shows where the way to an app breaks, and what to do about it. */
-export function DownAppModal({ route, apps, up, checking, onCheck, onClose, onEdit }: DownAppModalProps) {
+export function DownAppModal({ route, apps, up: answers, servers, checking, onCheck, onClose, onEdit }: DownAppModalProps) {
   const label = getRouteLabel(apps, route);
-  const where = new URL(route.backend).host;
+  // With several servers, the way is drawn to the first one that does not answer.
+  const silent = [route.backend, ...route.more].find((_, index) => servers?.[index] === false);
+  const backend = silent ?? route.backend;
+  const where = new URL(backend).host;
+  const up = answers && !silent;
+  /** Others still answer, so visitors notice nothing. */
+  const partly = answers && !up;
 
   return (
     <Modal
       open
       onOpenChange={onClose}
       size="xl"
-      title={up ? `${label} answers again` : `${label} is not responding`}
-      description={up ? "The whole way works." : "portslash works. The way stops between portslash and your app."}
+      title={up ? `${label} answers again` : partly ? `${label}: a server is not responding` : `${label} is not responding`}
+      description={up ? "The whole way works." : partly ? "Visitors notice nothing: the other servers take over. This one needs a look." : "portslash works. The way stops between portslash and your app."}
       footer={
         <>
           <Button variant="outline" onClick={onEdit}>
@@ -114,7 +122,7 @@ export function DownAppModal({ route, apps, up, checking, onCheck, onClose, onEd
 
         {!up && (
           <ol className="grid gap-4 lg:grid-cols-3">
-            {getSteps(route.backend).map(({ title, text, command }, index) => (
+            {getSteps(backend).map(({ title, text, command }, index) => (
               <li key={title} className="min-w-0 space-y-1">
                 <p className="font-medium">
                   {index + 1}. {title}

@@ -23,27 +23,29 @@ import { useServerAction } from "@/hooks";
 import { apiFetch } from "@/lib/api";
 import { removeRoute, setRouteEnabled } from "@/lib/server/route-actions";
 import { getRouteAddress, getRouteLabel } from "@/lib/route-address";
-import type { AppsDomain, ProxyRoute, ProxySettings, RunningApp } from "@/lib/types";
-import { formatDateTime } from "@/lib/utils";
+import type { AppsDomain, ProxyRoute, ProxySettings, RouteStatuses, RunningApp } from "@/lib/types";
+import { cn, formatDateTime } from "@/lib/utils";
 import { DownAppModal } from "./DownAppModal";
 import { RouteGuide } from "./RouteGuide";
 import { RoutePanel } from "./RoutePanel";
 
 const ACCESS_LABELS = { login: "Require login", password: "Password", public: "Public" };
 
-function RouteStatus({ route, up, label, onAsk }: { route: ProxyRoute; up: boolean | undefined; label: string; onAsk: () => void }) {
+function RouteStatus({ route, up, servers, label, onAsk }: { route: ProxyRoute; up: boolean | undefined; servers?: boolean[]; label: string; onAsk: () => void }) {
   if (!route.enabled) return <Status tone="neutral">Off</Status>;
   if (up === undefined) return <Status tone="neutral">Checking</Status>;
-  if (up) return <Status tone="success">Up</Status>;
+  const running = servers && `${servers.filter(Boolean).length} of ${servers.length} running`;
+  if (up && (!servers || servers.every(Boolean))) return <Status tone="success">{running ?? "Up"}</Status>;
+  const tone = up ? "warning" : "destructive";
   return (
     <span className="inline-flex items-center gap-3">
       {/* A phone has no room for both: there the button says it, with the dot. */}
       <span className="max-sm:hidden">
-        <Status tone="destructive">App not responding</Status>
+        <Status tone={tone}>{up ? running : "App not responding"}</Status>
       </span>
-      <Button variant="outline" size="xs" aria-label={`See why ${label} is not responding`} onClick={onAsk}>
-        <span aria-hidden="true" className="size-1.5 rounded-full bg-destructive sm:hidden" />
-        <span className="sm:hidden">Down:</span> See why
+      <Button variant="outline" size="xs" aria-label={up ? `See why a server of ${label} is not responding` : `See why ${label} is not responding`} onClick={onAsk}>
+        <span aria-hidden="true" className={cn("size-1.5 rounded-full sm:hidden", up ? "bg-warning" : "bg-destructive")} />
+        <span className="sm:hidden">{up ? `${running}:` : "Down:"}</span> See why
       </Button>
     </span>
   );
@@ -66,8 +68,8 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
   const { run, pending } = useServerAction();
   const { data: status, refetch, isFetching } = useQuery({
     // A change to a route asks again.
-    queryKey: ["route-status", routes.map(({ name, backend }) => `${name} ${backend}`)],
-    queryFn: () => apiFetch<Record<string, boolean>>("/api/routes/status"),
+    queryKey: ["route-status", routes.map(({ name, backend, more }) => [name, backend, ...more].join(" "))],
+    queryFn: () => apiFetch<RouteStatuses>("/api/routes/status"),
     refetchInterval: 30_000,
   });
 
@@ -84,7 +86,7 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
   const enabled = routes.filter((route) => route.enabled);
   const analyzed = routes.find(({ name }) => name === asked);
   /** A dash while the answer is on its way, never a zero that may be wrong. */
-  const count = (up: boolean) => (status ? enabled.filter(({ name }) => status[name] === up).length : "–");
+  const count = (up: boolean) => (status ? enabled.filter(({ name }) => status.up[name] === up).length : "–");
   const stats = [
     { label: "Routes", value: routes.length, hint: `${routes.length - enabled.length} turned off` },
     { label: "Running", value: count(true), hint: "Apps that answer now" },
@@ -108,7 +110,7 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
         </span>
       ),
     },
-    { key: "backend", header: "Runs at", mobile: "subtitle", sortValue: ({ backend }) => backend, cell: ({ backend }) => backend },
+    { key: "backend", header: "Runs at", mobile: "subtitle", sortValue: ({ backend }) => backend, cell: ({ backend, more }) => (more.length > 0 ? `${backend} and ${more.length} more` : backend) },
     {
       key: "access",
       header: "Who can open it",
@@ -125,7 +127,7 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
       key: "status",
       header: "Status",
       mobile: "end",
-      cell: (route) => <RouteStatus route={route} up={status?.[route.name]} label={getRouteLabel(apps, route)} onAsk={() => setAsked(route.name)} />,
+      cell: (route) => <RouteStatus route={route} up={status?.up[route.name]} servers={status?.servers[route.name]} label={getRouteLabel(apps, route)} onAsk={() => setAsked(route.name)} />,
     },
   ];
 
@@ -152,7 +154,7 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
             columns={columns}
             data={routes}
             getRowId={({ name }) => name || "/"}
-            searchText={(route) => `/${route.name} ${getRouteLabel(apps, route)} ${route.backend}`}
+            searchText={(route) => `/${route.name} ${getRouteLabel(apps, route)} ${route.backend} ${route.more.join(" ")}`}
             searchPlaceholder="Search routes"
             pageSize={25}
             actions={(route) => (
@@ -204,7 +206,8 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
         <DownAppModal
           route={analyzed}
           apps={apps}
-          up={status?.[analyzed.name] === true}
+          up={status?.up[analyzed.name] === true}
+          servers={status?.servers[analyzed.name]}
           checking={isFetching}
           onCheck={() => void refetch()}
           onClose={() => setAsked(undefined)}

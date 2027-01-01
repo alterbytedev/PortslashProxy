@@ -3,7 +3,7 @@ import "server-only";
 import { connect } from "node:net";
 import { env } from "@/config/env";
 import { RuleError } from "@/lib/server/rules";
-import type { AppsDomain, ProxyRoute, ProxySettings, RunningApp, ServerAddress } from "@/lib/types";
+import type { AppsDomain, ProxyRoute, ProxySettings, RouteStatuses, RunningApp, ServerAddress } from "@/lib/types";
 import type { AddressForm, AppsForm, DefaultsForm } from "@/lib/validation/server";
 import type { RouteForm } from "@/lib/validation/route";
 
@@ -55,9 +55,10 @@ export function listRoutes() {
   }>({ action: "list" });
 }
 
-/** Whether each backend answers, by the name of the route. */
-export async function getRouteStatus() {
-  return (await ask<{ up: Record<string, boolean> }>({ action: "status" })).up;
+/** Whether each route and its servers answer, by the name of the route. */
+export async function getRouteStatus(): Promise<RouteStatuses> {
+  const { up, servers } = await ask<RouteStatuses>({ action: "status" });
+  return { up, servers };
 }
 
 /** Web apps on this server that have no route yet. */
@@ -75,6 +76,8 @@ type Changed = { route: ProxyRoute; warnings: string[] };
 export function saveRoute(form: RouteForm, oldName?: string) {
   const fields = {
     backend: form.backend,
+    more: form.more.filter(Boolean),
+    sticky: form.sticky,
     access: form.access,
     // Another kind of access keeps the list, for when it is "login" again.
     ...(form.access === "login" && { people: form.limited ? form.people : [] }),

@@ -16,7 +16,7 @@ import type { AppsDomain, ProxyRoute, ProxySettings } from "@/lib/types";
 const settings: ProxySettings = { access: "login", max_upload_mb: 50, timeout: 60, tunnel_port: 8080, https_port: null };
 const domain: AppsDomain = { kind: "tunnel", domain: "example.com" };
 const shop: ProxyRoute = {
-  name: "shop", backend: "http://localhost:4001", access: "login", password: null, people: [], keep_prefix: true, own_address: false,
+  name: "shop", backend: "http://localhost:4001", access: "login", password: null, people: [], more: [], sticky: false, keep_prefix: true, own_address: false,
   enabled: true, max_upload_mb: null, timeout: null, expires_at: null, old_names: [],
 };
 
@@ -131,4 +131,25 @@ it("does not save an empty list of some people", async () => {
   await submit();
   expect(saveRoute).not.toHaveBeenCalled();
   expect(document.body.textContent).toContain("Choose at least one person");
+});
+
+const button = (label: string) => [...document.querySelectorAll("button")].find((each) => (each.getAttribute("aria-label") ?? each.textContent?.trim()) === label)!;
+
+it("adds and removes servers, and asks about one server per visitor only with several", async () => {
+  await show(domain, shop);
+  const sticky = () => document.querySelector<HTMLInputElement>('input[name="sticky"]');
+  expect(sticky()).toBeNull();
+  await click(button("Add another server"));
+  expect(document.querySelector('input[aria-label="Server 2"]')).not.toBeNull();
+  await click(sticky()!);
+  await submit();
+  expect(saveRoute.mock.calls[0][1].get("sticky")).toBe("true");
+  await click(button("Remove server 2"));
+  expect(sticky()).toBeNull();
+});
+
+it("sends the servers of a route that has them", async () => {
+  await show(domain, { ...shop, more: ["http://localhost:4002", "http://192.168.1.20:80"] });
+  await submit();
+  expect(saveRoute.mock.calls[0][1].getAll("more")).toEqual(["http://localhost:4002", "http://192.168.1.20:80"]);
 });

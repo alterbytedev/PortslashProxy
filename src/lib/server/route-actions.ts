@@ -22,7 +22,7 @@ export async function saveRoute(oldName: string | null, formData: FormData): Pro
       const renamed = oldName !== null && oldName !== route.name ? `, was /${oldName}` : "";
       const only = route.access === "login" && route.people.length > 0 ? ` for ${route.people.join(", ")}` : "";
       await logSecurity(oldName === null ? "route.added" : "route.changed", actor, {
-        detail: `${await getLabel(route)} to ${route.backend}, ${route.access}${only}${renamed}`,
+        detail: `${await getLabel(route)} to ${[route.backend, ...route.more].join(" and ")}, ${route.access}${only}${renamed}`,
       });
       revalidatePath("/dashboard");
       return { success: true, data: warnings };

@@ -201,6 +201,62 @@ class ProxyTest(unittest.TestCase):
         self.assertEqual(status, 502)
         self.assertIn("not answering", text)
 
+    # --- Several servers
+
+    def test_servers_take_turns_and_cover_for_each_other(self):
+        second = serve(App)
+        self.add(more=[f"127.0.0.1:{second.server_port}"])
+        seen = {self.get("/shop/a")[2]["headers"]["x-forwarded-prefix"] for _ in range(4)}
+        self.assertEqual(seen, {"/shop"})
+        config = (FOLDER / "portslash.conf").read_text()
+        self.assertIn(f"server 127.0.0.1:{second.server_port} ", config)
+        self.assertEqual(store.handle({"action": "list"})["routes"][0]["more"], [f"http://127.0.0.1:{second.server_port}"])
+        self.assertEqual(store.handle({"action": "status"})["servers"]["shop"], [True, True])
+        second.shutdown()
+        second.server_close()
+        self.assertEqual([self.get("/shop/a")[0] for _ in range(6)], [200] * 6)
+        self.assertEqual(store.handle({"action": "status"}), {"up": {"shop": True}, "servers": {"shop": [True, False]}})
+
+    def test_one_server_has_no_upstream(self):
+        self.add()
+        self.assertNotIn("upstream portslash.", (FOLDER / "portslash.conf").read_text())
+        self.assertEqual(store.handle({"action": "status"})["servers"], {})
+
+    def test_same_visitor_same_server(self):
+        self.add(more=[f"127.0.0.1:{free_port()}"], sticky=True)
+        self.assertIn("hash $portslash_client consistent;", (FOLDER / "portslash.conf").read_text())
+        self.assertEqual(self.get("/shop/a")[0], 200)
+
+    def test_who_can_open_it_is_the_same_with_several_servers(self):
+        second = serve(App)
+        self.addCleanup(second.server_close)
+        self.addCleanup(second.shutdown)
+        self.add(access="login", people=["bob@example.com"], more=[f"127.0.0.1:{second.server_port}"])
+        for _ in range(3):
+            self.assertEqual(self.get("/shop/a", Cookie=SIGNED_IN)[0], 403)
+            self.assertEqual(self.get("/shop/a")[0], 401)
+
+    def test_more_servers_are_checked(self):
+        self.add()
+        for bad, words in (
+            ("4001", "as a list"),
+            (["bad;host"], "without a path"),
+            (["a b"], "without a path"),
+            ([self.backend], "twice"),
+            (["https://127.0.0.1:9"], "all http or all https"),
+            ([str(self.port)], "portslash itself"),
+            ([str(port) for port in range(5000, 5010)], "10 servers"),
+        ):
+            self.refused(words, "edit", name="shop", more=bad)
+        self.assertEqual(store.handle({"action": "list"})["routes"][0]["more"], [])
+        self.do("edit", name="shop", more=["127.0.0.1:9"])
+        self.refused("all http or all https", "edit", name="shop", backend="https://127.0.0.1:8")
+        backup = store.handle({"action": "export"})["file"]
+        self.assertEqual(backup["routes"][0]["more"], ["http://127.0.0.1:9"])
+        self.do("remove", name="shop")
+        self.do("import", file=backup)
+        self.assertEqual(store.handle({"action": "list"})["routes"][0]["more"], ["http://127.0.0.1:9"])
+
     # --- Who can open it
 
     def test_login(self):

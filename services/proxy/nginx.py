@@ -47,11 +47,29 @@ def cookie_maps() -> str:
     return "\n".join(maps)
 
 
+def upstream_name(route: dict) -> str:
+    # A name of a route has no dot, so no two are the same.
+    return f"{RESERVED}.{route['name']}"
+
+
+def write_upstream(route: dict) -> str:
+    """Several servers that take turns. One that fails is left out for a moment."""
+    # "localhost" is two addresses to Nginx, and would get twice the turns.
+    servers = [f"server {'127.0.0.1' if each['address'] == 'localhost' else each['address']}:{each['port']} max_fails=1 fail_timeout=10s;" for each in [route, *route["more"]]]
+    body = [f"zone {upstream_name(route)} 64k;", *(["hash $portslash_client consistent;"] if route["sticky"] else []), *servers]
+    return f"upstream {upstream_name(route)} {{\n{indent(chr(10).join(body), 4)}\n}}"
+
+
 def proxy(route: dict) -> str:
     """How a request reaches the backend, whatever its address in the browser is."""
     prefix = f"/{route['name']}/" if route["name"] else "/"
     strip = bool(route["name"]) and not route["keep_prefix"] and not route["own_address"]
-    lines = [f"proxy_pass {route['scheme']}://{route['address']}:{route['port']}{'/' if strip else ''};"]
+    every = [route, *route["more"]]
+    target = upstream_name(route) if route["more"] else f"{route['address']}:{route['port']}"
+    lines = [f"proxy_pass {route['scheme']}://{target}{'/' if strip else ''};"]
+    if route["more"]:
+        # A server that is gone must not keep a visitor waiting.
+        lines.append("proxy_connect_timeout 5s;")
     if route["scheme"] == "https":
         lines += ["proxy_ssl_server_name on;", f"proxy_ssl_name {route['host'].strip('[]')};"]
     if strip:
@@ -63,14 +81,15 @@ def proxy(route: dict) -> str:
             f"proxy_redirect https://$http_host{prefix} {prefix};",
             f"proxy_redirect http://$http_host/ {prefix};",
             f"proxy_redirect https://$http_host/ {prefix};",
-            f"proxy_redirect {route['scheme']}://{route['address']}:{route['port']}/ {prefix};",
+            *(f"proxy_redirect {route['scheme']}://{each['address']}:{each['port']}/ {prefix};" for each in every),
             f"proxy_redirect / {prefix};",
             f"proxy_cookie_path ~^({prefix[:-1]}(?:/.*)?)$ $1;",
             f"proxy_cookie_path / {prefix};",
         ]
     if route["own_address"]:
         # An app that thinks it is on its own port sends people there.
-        lines += [f"proxy_redirect {route['scheme']}://{backend}/ /;" for backend in sorted({f"{route['address']}:{route['port']}", f"{route['host']}:{route['port']}"})]
+        known = {f"{each[key]}:{each['port']}" for each in every for key in ("address", "host")}
+        lines += [f"proxy_redirect {route['scheme']}://{backend}/ /;" for backend in sorted(known)]
         lines += ["proxy_redirect http://$http_host/ /;"]
     return "\n".join(lines)
 
@@ -300,6 +319,7 @@ def write_config(state: dict, folder: Path, ask_for: str | None = None) -> str:
     ] if part)
     current = state["address"]
     domain = ask_for or (address.split(current["url"])[0] if current and current["kind"] == "domain" else None)
+    upstreams = "".join(f"\n{write_upstream(route)}\n" for route in state["routes"] if route["more"] and route["enabled"])
     return f"""\
 # Written by portslash. Do not edit: the next change replaces this file.
 
@@ -323,7 +343,7 @@ map $server_port $portslash_scheme {{
 }}
 # What an app gets to see: every cookie but ours.
 {cookie_maps()}
-
+{upstreams}
 server {{
 {indent(server, 4)}
 }}

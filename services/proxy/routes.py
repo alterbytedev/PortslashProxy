@@ -23,7 +23,9 @@ START = {
 }
 # What came later, for a route in an older file.
 # `people`: the only accounts that get in with "login", besides admins. Empty: every account.
-ROUTE_START = {"own_address": False, "people": []}
+# `more`: the servers besides the first one. `sticky`: a visitor stays on one of them.
+ROUTE_START = {"own_address": False, "people": [], "more": [], "sticky": False}
+MOST_SERVERS = 10
 # Both go into one header for the gate, which has a largest size.
 MOST_PEOPLE, MOST_PEOPLE_TEXT = 100, 6000
 
@@ -87,6 +89,39 @@ def read_people(value: object) -> list[str]:
     return people
 
 
+def read_server(text: object, settings: dict, field: str) -> dict:
+    try:
+        scheme, host, port = backends.parse(text)
+        ip = backends.look_up(host)
+    except Problem as problem:
+        raise Problem(str(problem), field) from None
+    if backends.is_local(ip) and port in own_ports(settings):
+        raise Problem(f"Port {port} belongs to portslash itself.", field)
+    return {"backend": f"{scheme}://{host}:{port}", "scheme": scheme, "host": host, "port": port, "address": ip}
+
+
+def servers(route: dict) -> list[dict]:
+    """Every server behind a route, the first one included."""
+    return [route, *route["more"]]
+
+
+def read_more(value: object, settings: dict) -> list[dict]:
+    if not isinstance(value, list):
+        raise Problem("Enter the other servers as a list.", "more")
+    if len(value) >= MOST_SERVERS:
+        raise Problem(f"A route has {MOST_SERVERS} servers at most.", "more")
+    return [read_server(each, settings, "more") for each in value]
+
+
+def check_servers(route: dict) -> None:
+    """After every change of the first server or of the others."""
+    listed = [each["backend"] for each in servers(route)]
+    if len(set(listed)) < len(listed):
+        raise Problem("A server is in this route twice.", "more")
+    if len({each["scheme"] for each in servers(route)}) > 1:
+        raise Problem("The servers of a route are all http or all https.", "more")
+
+
 def find(state: dict, value: object) -> dict:
     name = read_name(value)
     for route in state["routes"]:
@@ -127,11 +162,12 @@ def own_ports(settings: dict) -> set[int]:
 def set_fields(state: dict, route: dict, request: dict) -> list[str]:
     settings = state["settings"]
     if "backend" in request:
-        scheme, host, port = backends.parse(request["backend"])
-        ip = backends.look_up(host)
-        if backends.is_local(ip) and port in own_ports(settings):
-            raise Problem(f"Port {port} belongs to portslash itself.", "backend")
-        route.update(backend=f"{scheme}://{host}:{port}", scheme=scheme, host=host, port=port, address=ip)
+        route.update(read_server(request["backend"], settings, "backend"))
+    if "more" in request:
+        route["more"] = read_more(request["more"], settings)
+    if "sticky" in request:
+        route["sticky"] = read_flag(request["sticky"], "sticky")
+    check_servers(route)
     if "access" in request:
         route["access"] = read_access(request["access"])
     password = request.get("password")
@@ -169,11 +205,17 @@ def set_fields(state: dict, route: dict, request: dict) -> list[str]:
     warnings = []
     if request.get("people") and route["access"] != "login":
         warnings.append('The list of people only counts with "Require login".')
-    if route["access"] != "public" and backends.is_local(route["address"]) and backends.is_open_to_network(route["port"]):
-        warnings.append(
-            f"Port {route['port']} can also be reached directly from the network, without this protection. "
-            "Let the app listen on 127.0.0.1, or close the port in the firewall."
-        )
+    for server in servers(route):
+        if not backends.is_local(server["address"]):
+            continue
+        if route["access"] != "public" and backends.is_open_to_network(server["port"]):
+            warnings.append(
+                f"Port {server['port']} can also be reached directly from the network, without this protection. "
+                "Let the app listen on 127.0.0.1, or close the port in the firewall."
+            )
+        # Between several servers, Nginx reaches "localhost" as 127.0.0.1.
+        if route["more"] and server["address"] == "localhost" and not backends.is_up("127.0.0.1", server["port"]) and backends.is_up("::1", server["port"]):
+            warnings.append(f"Port {server['port']} only answers on [::1]. Enter that server as [::1]:{server['port']}.")
     return warnings
 
 
@@ -235,8 +277,9 @@ def save_settings(state: dict, request: dict) -> tuple[None, list[str]]:
     if len(own_ports(settings)) < (3 if settings["https_port"] else 2):
         raise Problem("The tunnel, https and the dashboard each need a port of their own.", "tunnel_port")
     for route in state["routes"]:
-        if backends.is_local(route["address"]) and route["port"] in own_ports(settings):
-            raise Problem(f"{show_name(route['name'])} uses port {route['port']} already.", "tunnel_port")
+        for server in servers(route):
+            if backends.is_local(server["address"]) and server["port"] in own_ports(settings):
+                raise Problem(f"{show_name(route['name'])} uses port {server['port']} already.", "tunnel_port")
     return None, []
 
 
@@ -260,18 +303,19 @@ def tick(state: dict, _request: dict) -> tuple[None, list[str]]:
     for route in state["routes"]:
         if route["enabled"] and route["expires_at"] and route["expires_at"] <= time.time():
             route["enabled"] = False
-        try:
-            route["address"] = backends.look_up(route["host"])
-        except Problem:
-            pass  # The name service is away for a moment, or the machine is. The last address stays.
+        for server in servers(route):
+            try:
+                server["address"] = backends.look_up(server["host"])
+            except Problem:
+                pass  # The name service is away for a moment, or the machine is. The last address stays.
     return None, []
 
 
 def show_all(state: dict) -> dict:
     """A backup. With the scrambled passwords, or it could not put them back."""
-    keep = ("name", "backend", "access", "people", "own_address", "keep_prefix", "enabled", "max_upload_mb", "timeout", "old_names")
+    keep = ("name", "backend", "access", "people", "own_address", "keep_prefix", "enabled", "max_upload_mb", "timeout", "old_names", "sticky")
     routes = [
-        {**{key: route[key] for key in keep}, "password": route["password"] and {key: route["password"][key] for key in ("user", "hash")}}
+        {**{key: route[key] for key in keep}, "more": [each["backend"] for each in route["more"]], "password": route["password"] and {key: route["password"][key] for key in ("user", "hash")}}
         for route in state["routes"]
     ]
     return {"portslash": 1, "settings": {key: state["settings"][key] for key in ("access", "max_upload_mb", "timeout")}, "routes": routes}
@@ -299,7 +343,7 @@ def load_all(state: dict, request: dict) -> tuple[None, list[str]]:
         name = read_name(each.get("name"))
         state["routes"] = [route for route in state["routes"] if route["name"] != name]
         try:
-            fields = {key: each[key] for key in ("backend", "people", "own_address", "keep_prefix", "enabled", "max_upload_mb", "timeout") if key in each}
+            fields = {key: each[key] for key in ("backend", "more", "sticky", "people", "own_address", "keep_prefix", "enabled", "max_upload_mb", "timeout") if key in each}
             route, notes = add(state, {"name": name, "access": "public", **fields})
             route["access"] = read_access(each.get("access"))
             route["password"] = read_hash(each.get("password")) if route["access"] == "password" else None
@@ -325,4 +369,5 @@ def change(state: dict, request: dict) -> tuple[dict, dict | None, list[str]]:
 
 def for_people(route: dict) -> dict:
     """A route without the secret of its password."""
-    return {**route, "password": route["password"] and {"user": route["password"]["user"]}}
+    more = [each["backend"] for each in route["more"]]
+    return {**route, "more": more, "password": route["password"] and {"user": route["password"]["user"]}}

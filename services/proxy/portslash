@@ -53,6 +53,12 @@ def add_options(command: argparse.ArgumentParser) -> None:
     prefix = command.add_mutually_exclusive_group()
     prefix.add_argument("--keep-prefix", action="store_true", default=None, dest="keep_prefix", help="the app knows its own /name (basePath)")
     prefix.add_argument("--strip-prefix", action="store_false", default=None, dest="keep_prefix", help="the app thinks it is on / (default)")
+    others = command.add_mutually_exclusive_group()
+    others.add_argument("--also", type=lambda text: text.split(","), dest="more", metavar="SERVERS", help="more servers that take turns with the first: 4002,192.168.1.20:8080")
+    others.add_argument("--one-server", action="store_const", const=[], dest="more", help="only the first server again")
+    sticky = command.add_mutually_exclusive_group()
+    sticky.add_argument("--sticky", action="store_true", default=None, dest="sticky", help="keep each visitor on the same server")
+    sticky.add_argument("--no-sticky", action="store_false", default=None, dest="sticky")
     until = command.add_mutually_exclusive_group()
     until.add_argument("--for", type=read_time, dest="expires_in", metavar="TIME", help="turn off by itself after 30m, 2h, 7d")
     until.add_argument("--forever", action="store_true", help="never turn off by itself (default)")
@@ -124,7 +130,8 @@ def show_apps_domain(options: argparse.Namespace) -> None:
 
 
 def show_list(as_json: bool) -> None:
-    told, up = store.handle({"action": "list"}), store.handle({"action": "status"})["up"]
+    told, answers = store.handle({"action": "list"}), store.handle({"action": "status"})
+    up = answers["up"]
     routes = told["routes"]
     if as_json:
         print(json.dumps([{**route, "up": up[route["name"]]} for route in routes], indent=2))
@@ -135,10 +142,14 @@ def show_list(as_json: bool) -> None:
     rows = [("ADDRESS", "BACKEND", "ACCESS", "STATE")]
     for route in routes:
         state = "off" if not route["enabled"] else "up" if up[route["name"]] else "backend down"
+        several = answers["servers"].get(route["name"])
+        if several and route["enabled"]:
+            state += f" ({sum(several)} of {len(several)})"
         if route["enabled"] and route["expires_at"]:
             state += f", closes in {show_time(route['expires_at'] - time.time())}"
         access = f"{route['access']} ({len(route['people'])})" if route["access"] == "login" and route["people"] else route["access"]
-        rows.append((show_address(route, told["apps"]), route["backend"], access, state))
+        backend = route["backend"] + (f" +{len(route['more'])}" if route["more"] else "")
+        rows.append((show_address(route, told["apps"]), backend, access, state))
     widths = [max(len(row[i]) for row in rows) for i in range(3)]
     for row in rows:
         print("  ".join([*(cell.ljust(width) for cell, width in zip(row, widths)), row[3]]))

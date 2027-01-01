@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Button,
@@ -64,6 +65,36 @@ function AddressLabel({ title, address }: { title: string; address?: string }) {
   );
 }
 
+/** The servers besides the first one, one field each. `FormField` gives it the id of the first field. */
+function MoreServers({ value, onChange, onTest, testing, id, ...field }: { value: string[]; onChange: (value: string[]) => void; onTest: (backend: string) => void; testing: boolean; id?: string; name?: string }) {
+  return (
+    <div className="space-y-2">
+      {value.map((backend, index) => (
+        // The fields have no identity of their own: their value is all there is.
+        <div key={index} className="flex items-center gap-2">
+          <Input
+            {...field}
+            id={index === 0 ? id : undefined}
+            aria-label={`Server ${index + 2}`}
+            value={backend}
+            onChange={(event) => onChange(value.map((each, at) => (at === index ? event.target.value : each)))}
+            placeholder="4002"
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <Button variant="link" size="xs" loading={testing} disabled={!backend.trim()} aria-label={`Test server ${index + 2}`} onClick={() => onTest(backend)}>
+            Test
+          </Button>
+          <Button variant="ghost" size="icon-sm" aria-label={`Remove server ${index + 2}`} onClick={() => onChange(value.filter((_, at) => at !== index))}>
+            <X />
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** "Only some people", and who they are. */
 function PeopleFields({ limited, onLimitedChange, current }: { limited: boolean; onLimitedChange: (limited: boolean) => void; current: string[] }) {
   const [people, setPeople] = useState(current);
@@ -114,11 +145,13 @@ export function RoutePanel({ open, onClose, route, settings, apps, origin, runni
   const oldName = route && (route.name || "/");
   const [name, setName] = useState(oldName ?? "");
   const [backend, setBackend] = useState(route?.backend ?? "");
+  const [more, setMore] = useState(route?.more ?? []);
   const [ownAddress, setOwnAddress] = useState(route?.own_address ?? apps !== null);
   const [keepPrefix, setKeepPrefix] = useState(route?.keep_prefix ?? false);
   const [access, setAccess] = useState<Access>(route?.access ?? settings.access);
   const [limited, setLimited] = useState((route?.people.length ?? 0) > 0);
   const { run, pending } = useServerAction();
+  const test = (address: string) => run(() => testBackend(address), "Connected. The app answers");
   const plainName = name.trim().replaceAll("/", "");
   /** The route on /, which has no name. */
   const isRoot = name.trim() === "/";
@@ -154,7 +187,7 @@ export function RoutePanel({ open, onClose, route, settings, apps, origin, runni
           label="Where the app runs"
           hint="On this server: just its port, such as 4001. On another device: 192.168.1.20:8080"
           labelAction={
-            <Button variant="link" size="xs" loading={pending} disabled={!backend.trim()} onClick={() => run(() => testBackend(backend), "Connected. The app answers")}>
+            <Button variant="link" size="xs" loading={pending} disabled={!backend.trim()} onClick={() => test(backend)}>
               Test connection
             </Button>
           }
@@ -172,6 +205,31 @@ export function RoutePanel({ open, onClose, route, settings, apps, origin, runni
             ))}
           </div>
         )}
+        <div className="space-y-2">
+          {more.length > 0 && (
+            <>
+              <FormField name="more" label="More servers" hint="All take turns. If one stops, the others take over.">
+                <MoreServers value={more} onChange={setMore} onTest={test} testing={pending} />
+              </FormField>
+              <Choice
+                type="checkbox"
+                name="sticky"
+                value="true"
+                defaultChecked={route?.sticky}
+                label="Keep each visitor on the same server"
+                description="Turn on if signing in or a shopping cart gets lost between servers."
+              />
+            </>
+          )}
+          {more.length < 9 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Button variant="outline" size="sm" onClick={() => setMore([...more, ""])}>
+                <Plus /> Add another server
+              </Button>
+              {more.length === 0 && <span className="text-muted-foreground">Optional: share the work between copies of the app.</span>}
+            </div>
+          )}
+        </div>
         <fieldset className="space-y-2">
           <legend className="mb-2 font-medium">Web address</legend>
           <Choice
