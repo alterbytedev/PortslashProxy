@@ -39,6 +39,11 @@ export const SECURITY_ACTIONS = {
   "route.on": "Turned on a route",
   "route.off": "Turned off a route",
   "route.removed": "Removed a route",
+  "service.added": "Added a TCP or UDP service",
+  "service.changed": "Changed a TCP or UDP service",
+  "service.on": "Turned on a TCP or UDP service",
+  "service.off": "Turned off a TCP or UDP service",
+  "service.removed": "Removed a TCP or UDP service",
   "site.changed": "Changed the settings",
 } as const;
 

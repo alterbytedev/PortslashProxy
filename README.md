@@ -235,6 +235,7 @@ sudo portslash rename shop store
 sudo portslash apps-domain example.com    # once, for apps with an address of their own
 sudo portslash add wiki 4002 --own-address   # https://wiki.example.com/
 sudo portslash edit shop --also 4011,4012    # three copies take turns
+sudo portslash service-add db 15432 --to 5432 --allow 203.0.113.5   # TCP or UDP
 sudo portslash list
 sudo portslash status                     # is everything running?
 sudo portslash reset-admin you@example.com
@@ -246,8 +247,14 @@ More: [the proxy](./docs/ai/proxy.md).
 
 ### Can it balance the load over several servers?
 
-Yes, for web apps. Give a route up to 10 servers: they take turns, and when one stops the others take over. You can keep
-each visitor on the same one. TCP and UDP services cannot go through portslash yet.
+Yes. Give a web route up to 10 servers: they take turns, and when one stops the others take over. You can keep each
+visitor on the same one.
+
+### Can it pass on TCP or UDP, such as a database or DNS?
+
+Yes. Choose **Other service** when you add one: a public port, its servers, and the IP addresses that can connect. There
+is no sign-in and no web address for it, a Cloudflare Tunnel does not carry it, and you open the port in your firewall
+yourself. An installation from before this needs `sudo ./setup.sh` once.
 
 ### Is there a web GUI for Nginx?
 

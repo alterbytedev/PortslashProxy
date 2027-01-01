@@ -7,7 +7,7 @@ The work of [SPEC.md](./SPEC.md), in two stages. Each stage is reviewed and push
 - **Proves:** AC-1, AC-2, AC-5
 - **Check:** `npm run check`
 
-## [ ] 2. TCP and UDP services
+## [x] 2. TCP and UDP services
 
 - **Proves:** AC-3, AC-4, AC-6
 - **Check:** `npm run check`

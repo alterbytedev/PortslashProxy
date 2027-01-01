@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import {
   Button,
@@ -25,9 +25,11 @@ import { useServerAction } from "@/hooks";
 import { apiFetch } from "@/lib/api";
 import { saveRoute, testBackend } from "@/lib/server/route-actions";
 import { getAppHost, getRouteAddress, getRouteLabel } from "@/lib/route-address";
-import type { AppsDomain, ProxyRoute, ProxySettings, RunningApp } from "@/lib/types";
+import type { AppsDomain, ProxyRoute, ProxySettings, RunningApp, StreamService } from "@/lib/types";
 import { formatDateTime } from "@/lib/utils";
 import { routeSchema, type Access } from "@/lib/validation/route";
+import { ServerFields } from "./ServerFields";
+import { ServiceFields } from "./ServiceFields";
 
 const ACCESS_CHOICES: { value: Access; label: string; description: string }[] = [
   { value: "login", label: "Require login", description: "Only people with an account here. The safe choice for most apps." },
@@ -53,6 +55,10 @@ interface RoutePanelProps {
   origin: string;
   /** Web apps on this server without a route, to pick from. */
   running?: RunningApp[];
+  /** A TCP or UDP service that changes. */
+  service?: StreamService;
+  /** What the form of a service needs. */
+  streams: { ready: boolean; host: string };
 }
 
 /** The choice, and what the address becomes. */
@@ -62,36 +68,6 @@ function AddressLabel({ title, address }: { title: string; address?: string }) {
       {title}
       {address && <span className="block font-normal wrap-anywhere">{address}</span>}
     </>
-  );
-}
-
-/** The servers besides the first one, one field each. `FormField` gives it the id of the first field. */
-function MoreServers({ value, onChange, onTest, testing, id, ...field }: { value: string[]; onChange: (value: string[]) => void; onTest: (backend: string) => void; testing: boolean; id?: string; name?: string }) {
-  return (
-    <div className="space-y-2">
-      {value.map((backend, index) => (
-        // The fields have no identity of their own: their value is all there is.
-        <div key={index} className="flex items-center gap-2">
-          <Input
-            {...field}
-            id={index === 0 ? id : undefined}
-            aria-label={`Server ${index + 2}`}
-            value={backend}
-            onChange={(event) => onChange(value.map((each, at) => (at === index ? event.target.value : each)))}
-            placeholder="4002"
-            autoCapitalize="none"
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <Button variant="link" size="xs" loading={testing} disabled={!backend.trim()} aria-label={`Test server ${index + 2}`} onClick={() => onTest(backend)}>
-            Test
-          </Button>
-          <Button variant="ghost" size="icon-sm" aria-label={`Remove server ${index + 2}`} onClick={() => onChange(value.filter((_, at) => at !== index))}>
-            <X />
-          </Button>
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -141,7 +117,9 @@ function PeopleFields({ limited, onLimitedChange, current }: { limited: boolean;
 }
 
 /** Adds a route or changes one, the name included. */
-export function RoutePanel({ open, onClose, route, settings, apps, origin, running = [] }: RoutePanelProps) {
+export function RoutePanel({ open, onClose, route, settings, apps, origin, running = [], service, streams }: RoutePanelProps) {
+  /** A new one starts as a web app: what most people add. */
+  const [isService, setIsService] = useState(service !== undefined);
   const oldName = route && (route.name || "/");
   const [name, setName] = useState(oldName ?? "");
   const [backend, setBackend] = useState(route?.backend ?? "");
@@ -162,8 +140,15 @@ export function RoutePanel({ open, onClose, route, settings, apps, origin, runni
   const oldAddress = route && getRouteAddress(origin, apps, route);
 
   return (
-    <SidePanel open={open} onOpenChange={onClose} title={route ? `Edit ${getRouteLabel(apps, route)}` : "Add route"}>
-      <Form
+    <SidePanel open={open} onOpenChange={onClose} title={route ? `Edit ${getRouteLabel(apps, route)}` : service ? `Edit ${service.name}` : "Add route"}>
+      {!route && !service && (
+        <fieldset className="mb-4 space-y-2">
+          <legend className="mb-2 font-medium">What are you sharing?</legend>
+          <Choice type="radio" name="kind" checked={!isService} onChange={() => setIsService(false)} label="Web app" description="Something you open in a browser, such as Next.js or FastAPI." />
+          <Choice type="radio" name="kind" checked={isService} onChange={() => setIsService(true)} label="Other service (TCP or UDP)" description="Something a program connects to, such as a database, DNS or a game server." />
+        </fieldset>
+      )}
+      {isService ? <ServiceFields service={service} {...streams} onClose={onClose} /> : <Form
         schema={routeSchema}
         action={async (form) => {
           const result = await saveRoute(route?.name ?? null, form);
@@ -209,7 +194,7 @@ export function RoutePanel({ open, onClose, route, settings, apps, origin, runni
           {more.length > 0 && (
             <>
               <FormField name="more" label="More servers" hint="All take turns. If one stops, the others take over.">
-                <MoreServers value={more} onChange={setMore} onTest={test} testing={pending} />
+                <ServerFields value={more} onChange={setMore} onTest={test} testing={pending} from={2} placeholder="4002" />
               </FormField>
               <Choice
                 type="checkbox"
@@ -322,7 +307,7 @@ export function RoutePanel({ open, onClose, route, settings, apps, origin, runni
           </Button>
           <SubmitButton>{route ? "Save" : "Add route"}</SubmitButton>
         </ModalActions>
-      </Form>
+      </Form>}
     </SidePanel>
   );
 }

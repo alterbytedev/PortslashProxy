@@ -94,6 +94,12 @@ export function RouteGuide({ apps, origin }: { apps: AppsDomain | null; origin: 
               {getRouteAddress(origin, apps, { name: "blog", own_address: false })} for another.
             </p>
           </Disclosure>
+          <Disclosure title="TCP and UDP">
+            <p>
+              For what is not a web page, such as a database or a game server. It has no web address and no sign-in: people connect to this server and a port,
+              and you choose which IP addresses may. Add one with Add route, then Other service.
+            </p>
+          </Disclosure>
           <Disclosure title="Base path">
             <div className="space-y-2">
               <p>

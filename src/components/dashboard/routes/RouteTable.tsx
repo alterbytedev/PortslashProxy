@@ -23,11 +23,12 @@ import { useServerAction } from "@/hooks";
 import { apiFetch } from "@/lib/api";
 import { removeRoute, setRouteEnabled } from "@/lib/server/route-actions";
 import { getRouteAddress, getRouteLabel } from "@/lib/route-address";
-import type { AppsDomain, ProxyRoute, ProxySettings, RouteStatuses, RunningApp } from "@/lib/types";
+import type { AppsDomain, ProxyRoute, ProxySettings, RouteStatuses, RunningApp, StreamService } from "@/lib/types";
 import { cn, formatDateTime } from "@/lib/utils";
 import { DownAppModal } from "./DownAppModal";
 import { RouteGuide } from "./RouteGuide";
 import { RoutePanel } from "./RoutePanel";
+import { ServiceList } from "./ServiceList";
 
 const ACCESS_LABELS = { login: "Require login", password: "Password", public: "Public" };
 
@@ -56,10 +57,13 @@ interface RouteTableProps {
   settings: ProxySettings;
   apps: AppsDomain | null;
   origin: string;
+  services: StreamService[];
+  /** Whether setup.sh prepared Nginx for TCP and UDP, and what people put before a port. */
+  streams: { ready: boolean; host: string };
 }
 
-export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) {
-  const [panel, setPanel] = useState<{ open: boolean; route?: ProxyRoute; count: number }>({ open: false, count: 0 });
+export function RouteTable({ routes, settings, apps, origin, services, streams }: RouteTableProps) {
+  const [panel, setPanel] = useState<{ open: boolean; route?: ProxyRoute; service?: StreamService; count: number }>({ open: false, count: 0 });
   const [removing, setRemoving] = useState<ProxyRoute>();
   /** The name of the route whose silent app is being looked into. */
   const [asked, setAsked] = useState<string>();
@@ -68,7 +72,7 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
   const { run, pending } = useServerAction();
   const { data: status, refetch, isFetching } = useQuery({
     // A change to a route asks again.
-    queryKey: ["route-status", routes.map(({ name, backend, more }) => [name, backend, ...more].join(" "))],
+    queryKey: ["route-status", routes.map(({ name, backend, more }) => [name, backend, ...more].join(" ")), services.map(({ name, servers }) => [name, ...servers].join(" "))],
     queryFn: () => apiFetch<RouteStatuses>("/api/routes/status"),
     refetchInterval: 30_000,
   });
@@ -77,11 +81,12 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
   const { data: running } = useQuery({
     queryKey: ["running-apps", panel.count],
     queryFn: () => apiFetch<RunningApp[]>("/api/routes/running"),
-    enabled: panel.open && !panel.route,
+    enabled: panel.open && !panel.route && !panel.service,
   });
 
   // The count makes the form a new one each time, so nothing of the last route is left in it.
   const edit = (route?: ProxyRoute) => setPanel(({ count }) => ({ open: true, route, count: count + 1 }));
+  const editService = (service: StreamService) => setPanel(({ count }) => ({ open: true, service, count: count + 1 }));
 
   const enabled = routes.filter((route) => route.enabled);
   const analyzed = routes.find(({ name }) => name === asked);
@@ -133,7 +138,7 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
 
   return (
     <>
-      {routes.length === 0 ? (
+      {routes.length === 0 && services.length === 0 ? (
         <div className="space-y-6">
           <EmptyState
             icon={Waypoints}
@@ -190,6 +195,7 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
               </>
             )}
           />
+          {services.length > 0 && <ServiceList services={services} answers={status?.services} host={streams.host} onEdit={editService} />}
         </div>
       )}
       <RoutePanel
@@ -201,6 +207,8 @@ export function RouteTable({ routes, settings, apps, origin }: RouteTableProps) 
         settings={settings}
         apps={apps}
         origin={origin}
+        service={panel.service}
+        streams={streams}
       />
       {analyzed && (
         <DownAppModal

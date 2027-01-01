@@ -73,6 +73,13 @@ Add another server to a route, and they take turns. One stops? The others take o
 - "Keep each visitor on the same server" for apps that need it
 - The list shows how many are running, such as "2 of 3"
 
+## TCP and UDP too
+
+A database, DNS or a game server: give it a public port, and choose which IP addresses can connect.
+
+- TCP, UDP or both, with up to 10 servers that take turns
+- Closed to all but the addresses you enter, unless you say that anyone can connect
+
 ## Path or subdomain, your choice
 
 Most tools give you one of the two. portslash does both, per app, and explains the difference inside the dashboard.

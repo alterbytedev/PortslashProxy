@@ -5,7 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const { saveRoute } = vi.hoisted(() => ({ saveRoute: vi.fn<(oldName: string | null, form: FormData) => Promise<{ success: boolean }>>() }));
 vi.mock("@/lib/api", () => ({ apiFetch: vi.fn() }));
+const { saveService } = vi.hoisted(() => ({ saveService: vi.fn<(oldName: string | null, form: FormData) => Promise<{ success: boolean }>>() }));
 vi.mock("@/lib/server/route-actions", () => ({ saveRoute, testBackend: vi.fn() }));
+vi.mock("@/lib/server/service-actions", () => ({ saveService }));
 vi.mock("next/navigation", () => ({ unstable_rethrow: () => undefined, useRouter: () => ({ refresh: () => undefined }) }));
 vi.mock("next/link", () => ({ default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>, useLinkStatus: () => ({ pending: false }) }));
 
@@ -14,6 +16,7 @@ import { apiFetch } from "@/lib/api";
 import type { AppsDomain, ProxyRoute, ProxySettings } from "@/lib/types";
 
 const settings: ProxySettings = { access: "login", max_upload_mb: 50, timeout: 60, tunnel_port: 8080, https_port: null };
+const streams = { ready: true, host: "203.0.113.5" };
 const domain: AppsDomain = { kind: "tunnel", domain: "example.com" };
 const shop: ProxyRoute = {
   name: "shop", backend: "http://localhost:4001", access: "login", password: null, people: [], more: [], sticky: false, keep_prefix: true, own_address: false,
@@ -33,7 +36,7 @@ const basePath = () => document.querySelector<HTMLInputElement>('input[name="kee
 const render = (panel: React.ReactElement) =>
   root.render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{panel}</QueryClientProvider>);
 const show = (apps: AppsDomain | null, route?: ProxyRoute) =>
-  act(async () => render(<RoutePanel open onClose={() => undefined} route={route} settings={settings} apps={apps} origin="https://home.test" />));
+  act(async () => render(<RoutePanel streams={streams} open onClose={() => undefined} route={route} settings={settings} apps={apps} origin="https://home.test" />));
 const click = (element: HTMLElement) => act(async () => element.click());
 const submit = () => act(async () => document.querySelector("form")!.requestSubmit());
 
@@ -41,6 +44,7 @@ beforeEach(() => {
   // jsdom has none. A form with an error looks for its field with it.
   vi.stubGlobal("CSS", { escape: (text: string) => text });
   saveRoute.mockReset().mockResolvedValue({ success: true });
+  saveService.mockReset().mockResolvedValue({ success: true });
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
 });
@@ -88,7 +92,7 @@ it("asks for a base path only on the shared address, and remembers the answer", 
 
 it("fills in the port of an app that runs", async () => {
   await act(async () =>
-    render(<RoutePanel open onClose={() => undefined} settings={settings} apps={null} origin="https://home.test" running={[{ port: 4001, program: "node" }]} />)
+    render(<RoutePanel streams={streams} open onClose={() => undefined} settings={settings} apps={null} origin="https://home.test" running={[{ port: 4001, program: "node" }]} />)
   );
   const pick = [...document.querySelectorAll("button")].find((button) => button.textContent === "4001node")!;
   await click(pick);
@@ -152,4 +156,31 @@ it("sends the servers of a route that has them", async () => {
   await show(domain, { ...shop, more: ["http://localhost:4002", "http://192.168.1.20:80"] });
   await submit();
   expect(saveRoute.mock.calls[0][1].getAll("more")).toEqual(["http://localhost:4002", "http://192.168.1.20:80"]);
+});
+
+/** Types into a field as a person does, so React hears of it. */
+const type = (field: HTMLInputElement | HTMLTextAreaElement, text: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!.call(field, text);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+const field = <T extends HTMLElement = HTMLInputElement>(selector: string) => document.querySelector<T>(selector)!;
+
+it("changes the form for TCP or UDP, and starts closed to all but chosen addresses", async () => {
+  await show(domain);
+  await click(document.querySelectorAll<HTMLInputElement>('input[name="kind"]')[1]);
+  expect(document.querySelector('input[name="ownAddress"]')).toBeNull();
+  expect(document.querySelector('input[name="access"]')).toBeNull();
+  expect(field('input[name="who"][value="only"]').checked).toBe(true);
+  await type(field('input[name="name"]'), "db");
+  await type(field('input[name="port"]'), "15432");
+  expect(document.body.textContent).toContain("203.0.113.5:15432");
+  await type(field('input[name="servers"]'), "5432");
+  await submit();
+  expect(saveService).not.toHaveBeenCalled();
+  expect(document.body.textContent).toContain("Enter at least one IP address");
+  await type(field<HTMLTextAreaElement>('textarea[name="allow"]'), "203.0.113.9");
+  await submit();
+  expect(saveService.mock.calls[0][1].get("allow")).toBe("203.0.113.9");
+  expect(saveRoute).not.toHaveBeenCalled();
 });

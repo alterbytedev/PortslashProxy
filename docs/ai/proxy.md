@@ -14,6 +14,7 @@ without packages. It is the only thing that writes Nginx settings, and works whe
 | `routes.py` | Every rule for a route: names, access, renaming, expiry. `change` gives a new state, or a `Problem` |
 | `backends.py` | Reading the address of a backend, looking it up, refusing internal ones, seeing if it answers, finding the web apps that run here (`running_apps`) |
 | `nginx.py` | The Nginx settings, made from the state |
+| `streams.py` | The rules for TCP and UDP services: ports, servers, which IP addresses can connect |
 | `address.py` | How people reach the server: its IP address, a domain with a certificate, or a tunnel. A new one goes away after two minutes unless it is opened |
 | `wizard.py` | The key of `/portslash/setup`, saved as a hash |
 | `store.py` | `handle`: one request, one answer. Locks, tests with `nginx -t`, reloads, and goes back when that fails |
@@ -27,6 +28,9 @@ without packages. It is the only thing that writes Nginx settings, and works whe
 - Check a value in `routes.py` or `backends.py`, once, before it is in the state. `nginx.py` puts it in the settings without looking. Use `re.fullmatch`: `$` also accepts a line break.
 - A route has its first server in `backend` and the others in `more`; `routes.servers(route)` is all of them. With several,
   `nginx.py` writes an `upstream`, and `localhost` becomes `127.0.0.1` there. With one, there is none.
+- TCP and UDP are in `/etc/portslash/stream.conf`, not in the file of the web routes: a `stream` block stands next to
+  `http`. Nginx reads it through `/etc/nginx/modules-enabled/90-portslash-stream.conf`, which `setup.sh` writes. Without
+  that file there are no services. A service is open to anyone only when the request says `anyone`, never by an empty list.
 - Nginx gets IP addresses, never names: it does not start when one name is unknown. `tick` follows a name that moves.
 - An app never gets a cookie that starts with `portslash.`, nor an `X-Portslash-User` that a visitor sent. The cookies of the dashboard need that prefix.
 - A route that needs a sign-in is closed when the dashboard does not answer. Never open.
@@ -70,7 +74,8 @@ The dashboard checks a form only to help people. The rules stay in Python.
 ## Test
 
 `npm run test:proxy` starts a real Nginx on ports of its own, without root, and leaves the one of this computer alone.
-`test_proxy.py` is about routes and access, `test_address.py` about addresses, the wizard and backups, `test_apps.py` about apps with an address of their own; certbot is replaced by a script there.
+`test_proxy.py` is about routes and access, `test_address.py` about addresses, the wizard and backups, `test_apps.py` about apps with an address of their own. The tests that send TCP and UDP through Nginx are skipped without
+its stream module (`libnginx-mod-stream`); certbot is replaced by a script there.
 A new rule for access gets a test there that tries to get around it.
 
 `setup.sh` puts these files in `/usr/local/lib/portslash`. Try a change of `setup.sh` in a container with systemd, never on a

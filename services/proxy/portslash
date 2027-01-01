@@ -83,6 +83,22 @@ def make_parser() -> argparse.ArgumentParser:
     rename.add_argument("--no-redirect", action="store_false", dest="redirect")
     for action, text in (("on", "turn a route on"), ("off", "turn a route off and keep its settings"), ("remove", "delete a route")):
         commands.add_parser(action, help=text).add_argument("name")
+    for action, text in (("service-add", "give TCP or UDP a port: portslash service-add db 15432 --to 10.0.0.5:5432 --allow 203.0.113.5"), ("service-edit", "change a TCP or UDP service")):
+        service = commands.add_parser(action, help=text)
+        service.add_argument("name")
+        if action == "service-add":
+            service.add_argument("port", type=int, help="the port that people connect to")
+        else:
+            service.add_argument("--port", type=int)
+            switch = service.add_mutually_exclusive_group()
+            switch.add_argument("--on", action="store_true", default=None, dest="enabled")
+            switch.add_argument("--off", action="store_false", default=None, dest="enabled")
+        service.add_argument("--to", type=lambda text: text.split(","), dest="servers", required=action == "service-add", metavar="SERVERS", help="5432, or 10.0.0.5:5432,10.0.0.6:5432")
+        service.add_argument("--protocol", choices=("tcp", "udp", "both"))
+        who = service.add_mutually_exclusive_group(required=action == "service-add")
+        who.add_argument("--allow", type=lambda text: text.split(","), metavar="ADDRESSES", help="only these IP addresses and ranges can connect")
+        who.add_argument("--anyone", action="store_true", default=None, help="anyone who reaches the port can connect")
+    commands.add_parser("service-remove", help="delete a TCP or UDP service").add_argument("name")
     commands.add_parser("list", help="show all routes").add_argument("--json", action="store_true")
     commands.add_parser("status", help="is everything running, and at which address")
     commands.add_parser("wizard-link", help="a new link to the setup wizard, when the old one is lost")
@@ -136,7 +152,7 @@ def show_list(as_json: bool) -> None:
     if as_json:
         print(json.dumps([{**route, "up": up[route["name"]]} for route in routes], indent=2))
         return
-    if not routes:
+    if not routes and not told["services"]:
         print("No routes yet. Add one: portslash add shop localhost:4001")
         return
     rows = [("ADDRESS", "BACKEND", "ACCESS", "STATE")]
@@ -153,6 +169,11 @@ def show_list(as_json: bool) -> None:
     widths = [max(len(row[i]) for row in rows) for i in range(3)]
     for row in rows:
         print("  ".join([*(cell.ljust(width) for cell, width in zip(row, widths)), row[3]]))
+    for service in told["services"]:
+        answering = answers["services"].get(service["name"])
+        state = "off" if not service["enabled"] else "not checked" if answering is None else f"{sum(answering)} of {len(answering)} up"
+        who = ", ".join(service["allow"]) or "anyone"
+        print(f"{service['protocol'].upper()} port {service['port']}  {service['name']}  ->  {', '.join(service['servers'])}  ({who})  {state}")
 
 
 def show_status() -> bool:
@@ -216,7 +237,10 @@ def main() -> None:
         sys.exit(130)
     for warning in done["warnings"]:
         print(f"Note: {warning}")
-    if options.action != "tick":
+    if options.action.startswith("service-"):
+        service = done["service"]
+        print(f"{'Removed' if options.action == 'service-remove' else 'Done:'} {service['name']}, port {service['port']}")
+    elif options.action != "tick":
         route = done["route"]
         shown = show_address(route, store.handle({"action": "list"})["apps"]) if route["own_address"] else f"/{route['name']}"
         print(f"Removed {shown}" if options.action == "remove" else f"Done: {shown}  ->  {route['backend']} ({route['access']}{'' if route['enabled'] else ', off'})")

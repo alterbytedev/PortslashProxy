@@ -3,9 +3,10 @@ import "server-only";
 import { connect } from "node:net";
 import { env } from "@/config/env";
 import { RuleError } from "@/lib/server/rules";
-import type { AppsDomain, ProxyRoute, ProxySettings, RouteStatuses, RunningApp, ServerAddress } from "@/lib/types";
+import type { AppsDomain, ProxyRoute, ProxySettings, RouteStatuses, RunningApp, ServerAddress, StreamService } from "@/lib/types";
 import type { AddressForm, AppsForm, DefaultsForm } from "@/lib/validation/server";
 import type { RouteForm } from "@/lib/validation/route";
+import type { ServiceForm } from "@/lib/validation/service";
 
 /** Nginx tests its settings and reloads before the answer comes, and a first certificate takes a while. */
 const PATIENCE_MS = 280_000;
@@ -50,6 +51,11 @@ export function listRoutes() {
     address: ServerAddress | null;
     /** Null: every app is below a path. */
     apps: AppsDomain | null;
+    services: StreamService[];
+    /** Whether setup.sh prepared Nginx for TCP and UDP. */
+    streams_ready: boolean;
+    /** The address of this server on its network. */
+    server_ip: string;
     /** Until when someone has to open the new address, as Unix counts. */
     pending_until: number | null;
   }>({ action: "list" });
@@ -57,8 +63,8 @@ export function listRoutes() {
 
 /** Whether each route and its servers answer, by the name of the route. */
 export async function getRouteStatus(): Promise<RouteStatuses> {
-  const { up, servers } = await ask<RouteStatuses>({ action: "status" });
-  return { up, servers };
+  const { up, servers, services } = await ask<RouteStatuses>({ action: "status" });
+  return { up, servers, services };
 }
 
 /** Web apps on this server that have no route yet. */
@@ -102,6 +108,27 @@ export function setRouteEnabled(name: string, enabled: boolean) {
 
 export function removeRoute(name: string) {
   return ask<Changed>({ action: "remove", name });
+}
+
+type ChangedService = { service: StreamService; warnings: string[] };
+
+/** `oldName`: the service that changes. Left out: a new one. */
+export function saveService(form: ServiceForm, oldName?: string) {
+  const fields = {
+    protocol: form.protocol,
+    port: form.port,
+    servers: form.servers.filter(Boolean),
+    ...(form.who === "anyone" ? { anyone: true } : { allow: (form.allow ?? "").split(/[\s,]+/).filter(Boolean) }),
+  };
+  return ask<ChangedService>(oldName === undefined ? { action: "service-add", name: form.name, ...fields } : { action: "service-edit", name: oldName, new_name: form.name, ...fields });
+}
+
+export function setServiceEnabled(name: string, enabled: boolean) {
+  return ask<ChangedService>({ action: "service-edit", name, enabled });
+}
+
+export function removeService(name: string) {
+  return ask<ChangedService>({ action: "service-remove", name });
 }
 
 export function saveDefaults({ access, maxUploadMb, timeout }: Partial<DefaultsForm>) {

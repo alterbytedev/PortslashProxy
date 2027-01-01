@@ -291,6 +291,32 @@ map $server_port $portslash_app_client {{
     ])
 
 
+def write_listen(port: int, udp: bool) -> str:
+    way = " udp" if udp else ""
+    return "\n".join([f"listen {port}{way};", *([f"listen [::]:{port}{way};"] if HAS_IPV6 else [])])
+
+
+def write_service(service: dict) -> str:
+    name = f"{RESERVED}.{service['name']}"
+    # "localhost" is two addresses to Nginx, and would get twice the turns.
+    servers = [f"server {'127.0.0.1' if each['address'] == 'localhost' else each['address']}:{each['port']} max_fails=1 fail_timeout=10s;" for each in service["servers"]]
+    parts = [f"upstream {name} {{\n{indent(chr(10).join(servers), 4)}\n}}"]
+    allow = [*(f"allow {each};" for each in service["allow"]), "deny all;"] if service["allow"] else []
+    # A connection to a database can be quiet for a long time. A UDP exchange is over in a moment.
+    for way, wait in (("tcp", "1h"), ("udp", "60s")):
+        if service["protocol"] in (way, "both"):
+            body = [write_listen(service["port"], way == "udp"), *allow, f"proxy_pass {name};", "proxy_connect_timeout 5s;", f"proxy_timeout {wait};"]
+            parts.append(f"server {{\n{indent(chr(10).join(body), 4)}\n}}")
+    return "\n".join(parts)
+
+
+def write_streams(state: dict) -> str:
+    """TCP and UDP stand next to `http` in Nginx, so they have a file of their own."""
+    services = [write_service(service) for service in state["services"] if service["enabled"]]
+    head = "# Written by portslash. Do not edit: the next change replaces this file.\n"
+    return head + (f"stream {{\n{indent(chr(10).join(services), 4)}\n}}\n" if services else "")
+
+
 def write_config(state: dict, folder: Path, ask_for: str | None = None) -> str:
     """`ask_for`: a domain that needs its first certificate, so only port 80 can answer for it."""
     passwords = str(folder / "passwords")

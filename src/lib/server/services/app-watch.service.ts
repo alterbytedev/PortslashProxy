@@ -4,7 +4,7 @@ import { getRouteLabel } from "@/lib/route-address";
 import { findLatestTitle, notify } from "@/lib/server/services/notification.service";
 import { getRouteStatus, listRoutes, ProxyDownError } from "@/lib/server/services/proxy.service";
 import { listAdminIds } from "@/lib/server/services/user.service";
-import type { AppsDomain, ProxyRoute } from "@/lib/types";
+import type { AppsDomain, ProxyRoute, StreamService } from "@/lib/types";
 
 /** Checks in a row without an answer before anyone hears of it, so a restart of an app stays quiet. */
 const MISSES = 2;
@@ -58,6 +58,20 @@ function listWatched(route: ProxyRoute, apps: AppsDomain | null, up: boolean, se
   ];
 }
 
+/** The same for a TCP service. */
+function listWatchedService({ name, port, servers }: StreamService, answers: boolean[]): Watched[] {
+  const up = answers.some(Boolean);
+  return [
+    { key: `service ${name}`, up, what: `Service ${name}`, hint: `Nothing answers behind port ${port}, at ${servers.join(" or ")}.` },
+    ...(servers.length < 2 ? [] : answers).map((answer, index) => ({
+      key: `service ${name} ${servers[index]}`,
+      up: answer || !up,
+      what: `Server ${servers[index]} of service ${name}`,
+      hint: "The other servers take over. Start this one, or remove it from the service.",
+    })),
+  ];
+}
+
 /** Tells the admins when an app stops answering, and when it answers again. Runs every minute, see config/cron.ts. */
 export async function watchApps(): Promise<void> {
   const asked = await Promise.all([listRoutes(), getRouteStatus()]).catch((error: unknown) => {
@@ -66,9 +80,12 @@ export async function watchApps(): Promise<void> {
     throw error;
   });
   if (!asked) return;
-  const [{ routes, apps }, { up, servers }] = asked;
+  const [{ routes, apps, services }, { up, servers, services: answers }] = asked;
   const watched = routes.filter(({ enabled, name }) => enabled && up[name] !== undefined);
-  const things = watched.flatMap((route) => listWatched(route, apps, up[route.name], servers[route.name]));
+  const things = [
+    ...watched.flatMap((route) => listWatched(route, apps, up[route.name], servers[route.name])),
+    ...services.filter(({ enabled, name }) => enabled && answers[name]).flatMap((service) => listWatchedService(service, answers[service.name])),
+  ];
   for (const key of seen.keys()) if (!things.some((thing) => thing.key === key)) seen.delete(key);
   if (things.length === 0) return;
 

@@ -40,7 +40,7 @@ install_packages() {
   local had_nginx=""
   apt-get update -q > /dev/null
   if has nginx; then had_nginx=1; fi
-  packages curl ca-certificates git openssl xz-utils iproute2 build-essential python3 nginx certbot
+  packages curl ca-certificates git openssl xz-utils iproute2 build-essential python3 nginx libnginx-mod-stream certbot
   has pg_lsclusters || packages postgresql
   # The welcome page of a new Nginx. A site that was here already is never touched.
   if [ -z "$had_nginx" ]; then rm -f /etc/nginx/sites-enabled/default; fi
@@ -91,11 +91,13 @@ read_port() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["
 
 install_core() {
   mkdir -p "$CORE" /var/lib/portslash/challenges
-  cp "$SOURCE"/services/proxy/{address,backends,ctl,nginx,problem,routes,store,wizard}.py "$SOURCE/services/proxy/portslash" "$CORE/"
+  cp "$SOURCE"/services/proxy/{address,backends,ctl,nginx,problem,routes,store,streams,wizard}.py "$SOURCE/services/proxy/portslash" "$CORE/"
   chmod 755 "$CORE/ctl.py" "$CORE/portslash"
   ln -sfn "$CORE/portslash" "$COMMAND"
   cp "$SOURCE"/services/proxy/systemd/* "$UNITS/"
   systemctl daemon-reload
+  # Nginx reads the TCP and UDP services next to `http`, after the module that knows them. [f]: not an error while there is no file.
+  echo 'include /etc/portslash/stream.con[f];' > /etc/nginx/modules-enabled/90-portslash-stream.conf
 
   # The first free ones. After that they stay: people and tunnels count on them.
   if [ -f "$STATE" ]; then
@@ -297,7 +299,7 @@ uninstall() {
   rm -f /etc/systemd/system/portslash-tick.service /etc/systemd/system/portslash-tick.timer
   rm -f /etc/systemd/system/portslash-backup.service /etc/systemd/system/portslash-backup.timer
   systemctl daemon-reload
-  rm -f /etc/nginx/conf.d/portslash.conf /usr/local/bin/portslash
+  rm -f /etc/nginx/conf.d/portslash.conf /etc/nginx/modules-enabled/90-portslash-stream.conf /usr/local/bin/portslash
   if has nginx && nginx -t 2> /dev/null; then systemctl reload nginx || true; fi
   rm -rf /usr/local/lib/portslash /var/lib/portslash
   rm -rf /opt/portslash/releases /opt/portslash/current /opt/portslash/node /opt/portslash/cache

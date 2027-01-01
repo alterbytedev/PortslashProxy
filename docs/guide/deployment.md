@@ -72,6 +72,13 @@ sudo cloudflared service install
 - **`cert.pem` in `~/.cloudflared`** can change the tunnels and DNS of the domain. The service does not need it: delete it when the setup is done.
 - **Two levels**, such as `a.b.example.com`, have no certificate at Cloudflare.
 
+## TCP and UDP
+
+For a database, DNS or a game server: **Add route**, then **Other service**. Each one takes a public port of the server,
+which you open in the firewall yourself. A Cloudflare Tunnel does not carry it: people reach the server by its IP address,
+or by a name that points straight at it. An installation from before this needs `sudo ./setup.sh` once, which adds the
+`libnginx-mod-stream` package of Nginx.
+
 ## What is where
 
 | | |

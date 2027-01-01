@@ -7,6 +7,7 @@ import { Callout } from "@/components/ui";
 import { env } from "@/config/env";
 import { getPermissions } from "@/lib/rbac";
 import { canOpen } from "@/lib/route-access";
+import { getServiceHost } from "@/lib/route-address";
 import { requirePageAccess } from "@/lib/server/auth";
 import { listRoutes, ProxyDownError } from "@/lib/server/services/proxy.service";
 import { listRecentSecurityEvents, SECURITY_ACTIONS, type SecurityAction } from "@/lib/server/services/security-log.service";
@@ -44,7 +45,14 @@ export default async function RoutesPage() {
         </Callout>
       ) : canManage ? (
         <>
-          <RouteTable routes={list.routes} settings={list.settings} apps={list.apps} origin={origin} />
+          <RouteTable
+            routes={list.routes}
+            settings={list.settings}
+            apps={list.apps}
+            origin={origin}
+            services={list.services}
+            streams={{ ready: list.streams_ready, host: getServiceHost(list.address, list.server_ip) }}
+          />
           {list.routes.length > 0 && <RouteOverview settings={list.settings} apps={list.apps} origin={origin} activity={recent} />}
         </>
       ) : (

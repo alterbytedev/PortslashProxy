@@ -61,6 +61,16 @@ def is_up(address: str, port: int) -> bool:
         return False
 
 
+def own_ip() -> str:
+    """The address of this server on its network, for what has no web address. Nothing is sent."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(("192.0.2.1", 9))
+            return probe.getsockname()[0]
+        except OSError:
+            return "127.0.0.1"
+
+
 def which_are_up(routes: list[dict]) -> dict:
     """`up`: whether a route answers, by its name. `servers`: for a route with several, each of them, the first one first."""
     asked = [(route["name"], server) for route in routes for server in [route, *route["more"]]]

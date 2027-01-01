@@ -14,6 +14,7 @@ import address
 import backends
 import nginx
 import routes
+import streams
 import wizard
 from problem import Problem
 
@@ -25,6 +26,9 @@ RELOAD = shlex.split(os.environ.get("PORTSLASH_NGINX_RELOAD", "systemctl reload-
 # The settings of the dashboard, which only reads them when it starts.
 DASHBOARD = Path(os.environ.get("PORTSLASH_DASHBOARD_ENV", "/opt/portslash/.env"))
 RESTART = shlex.split(os.environ.get("PORTSLASH_DASHBOARD_RESTART", "systemd-run --quiet --collect --on-active=2 --timer-property=AccuracySec=100ms systemctl restart portslash"))
+# TCP and UDP. setup.sh makes Nginx read the file with them, by the second one: without it there are none.
+STREAMS = Path(os.environ.get("PORTSLASH_STREAMS", "/etc/portslash/stream.conf"))
+STREAMS_INCLUDE = Path(os.environ.get("PORTSLASH_STREAMS_INCLUDE", "/etc/nginx/modules-enabled/90-portslash-stream.conf"))
 STATE = FOLDER / "routes.json"
 PASSWORDS = FOLDER / "passwords"
 NGINX_GROUP = "www-data"
@@ -70,13 +74,15 @@ def write_passwords(state: dict) -> set[str]:
 
 
 def apply(state: dict, ask_for: str | None = None) -> None:
-    before = CONFIG.read_text() if CONFIG.exists() else None
+    files = [CONFIG, *([STREAMS] if STREAMS_INCLUDE.exists() else [])]
+    before = {file: file.read_text() if file.exists() else None for file in files}
 
     def go_back() -> None:
-        if before is None:
-            CONFIG.unlink(missing_ok=True)
-        else:
-            replace(CONFIG, before, 0o600)
+        for file, text in before.items():
+            if text is None:
+                file.unlink(missing_ok=True)
+            else:
+                replace(file, text, 0o600)
 
     used = write_passwords(state)
     if state["settings"]["https_port"] or (state["apps"] and state["apps"]["kind"] == "direct"):
@@ -84,6 +90,8 @@ def apply(state: dict, ask_for: str | None = None) -> None:
     # Only root reads it: it has the addresses of people.
     replace(CONFIG, nginx.write_config(state, FOLDER, ask_for), 0o600)
     try:
+        if STREAMS in files:
+            replace(STREAMS, nginx.write_streams(state), 0o600)
         test = subprocess.run(TEST, capture_output=True, text=True, timeout=30)
         if test.returncode != 0:
             taken = re.search(r"bind\(\) to \S*:([0-9]+) failed", test.stderr)
@@ -171,16 +179,20 @@ def read_only(action: object, request: dict) -> dict | None:
             "settings": state["settings"], "address": state["address"], "pending_until": pending,
             "apps": state["apps"] and {key: state["apps"][key] for key in ("kind", "domain")},
             "routes": [routes.for_people(route) for route in state["routes"]],
+            "services": [streams.for_people(service) for service in state["services"]],
+            "streams_ready": STREAMS_INCLUDE.exists(), "server_ip": backends.own_ip(),
         }  # fmt: skip
     if action == "status":
-        return backends.which_are_up(load()["routes"])
+        state = load()
+        return {**backends.which_are_up(state["routes"]), "services": streams.which_are_up(state["services"])}
     if action == "running":
         state = load()
         ours = {state["settings"][key] for key in ("https_port", "tunnel_port", "dashboard_port")}
         # One that has a route already is not offered again.
         routed = {server["port"] for route in state["routes"] for server in routes.servers(route) if backends.is_local(server["address"])}
         # 80 and 443 belong to Nginx.
-        return {"apps": backends.running_apps({80, 443} | routed | {port for port in ours if port})}
+        forwarded = {service["port"] for service in state["services"]}
+        return {"apps": backends.running_apps({80, 443} | routed | forwarded | {port for port in ours if port})}
     if action == "test-backend":
         _, host, port = backends.parse(request.get("backend"))
         return {"up": backends.is_up(backends.look_up(host), port)}
@@ -189,7 +201,8 @@ def read_only(action: object, request: dict) -> dict | None:
         # A name that nobody has, so it is about the domain and not about one app.
         return {"works": bool(apps) and address.leads_here(apps, f"test-{apps['mark'][:8]}")}
     if action == "export":
-        return {"file": routes.show_all(load())}
+        state = load()
+        return {"file": {**routes.show_all(state), "services": streams.show_all(state)}}
     if action == "setup-check":
         return {"open": wizard.is_open(FOLDER, request.get("token"))}
     return None
@@ -203,7 +216,7 @@ def handle(request: object) -> dict:
     answer = read_only(action, request)
     if answer is not None:
         return answer
-    if action not in (*routes.ACTIONS, "address", "confirm-address", "setup-open", "setup-close"):
+    if action not in (*routes.ACTIONS, *streams.ACTIONS, "address", "confirm-address", "setup-open", "setup-close"):
         raise Problem(f"Unknown action: {action}")
 
     FOLDER.mkdir(parents=True, exist_ok=True)
@@ -222,7 +235,18 @@ def handle(request: object) -> dict:
             if confirmed:
                 replace(STATE, json.dumps(state, indent=2) + "\n", 0o600)
             return {"confirmed": confirmed}
+        if action in streams.ACTIONS:
+            if not STREAMS_INCLUDE.exists():
+                raise Problem("TCP and UDP are not set up on this server yet. Run sudo ./setup.sh again.")
+            new = copy.deepcopy(state)
+            service, warnings = streams.ACTIONS[action](new, request)
+            apply(new)
+            return {"service": streams.for_people(service), "warnings": warnings}
         new, route, warnings = routes.change(state, request)
+        if action == "import":
+            warnings += streams.load_all(new, request["file"].get("services"))
+            if new["services"] and not STREAMS_INCLUDE.exists():
+                raise Problem("This backup has TCP or UDP services. Run sudo ./setup.sh again first.", "file")
         if action in ("add", "edit", "rename", "import"):
             ask_app_certificates(new)
         # The clock ticks every minute. Nginx only hears of it when something is different.

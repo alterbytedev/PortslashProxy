@@ -36,7 +36,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: npm ci
-      - run: sudo apt-get install -yq nginx
+      - run: sudo apt-get install -yq nginx libnginx-mod-stream
       - run: npm run check
 
   browser:

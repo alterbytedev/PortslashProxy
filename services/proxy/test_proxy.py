@@ -29,7 +29,11 @@ os.environ |= {
     "PORTSLASH_DASHBOARD_ENV": str(FOLDER / "dashboard.env"),
     "PORTSLASH_DASHBOARD_RESTART": f"touch {FOLDER}/restarted",
     "PORTSLASH_NGINX_RELOAD": f"{RUN} -s reload",
+    "PORTSLASH_STREAMS": str(FOLDER / "stream.conf"),
+    "PORTSLASH_STREAMS_INCLUDE": str(FOLDER / "stream-include"),
 }
+# TCP and UDP need a module of Nginx that not every computer has.
+STREAM_MODULE = next((path for path in map(Path, ("/usr/lib/nginx/modules/ngx_stream_module.so", "/usr/lib64/nginx/modules/ngx_stream_module.so")) if path.exists()), None)
 sys.path.insert(0, str(HERE))
 
 import backends  # noqa: E402
@@ -215,7 +219,7 @@ class ProxyTest(unittest.TestCase):
         second.shutdown()
         second.server_close()
         self.assertEqual([self.get("/shop/a")[0] for _ in range(6)], [200] * 6)
-        self.assertEqual(store.handle({"action": "status"}), {"up": {"shop": True}, "servers": {"shop": [True, False]}})
+        self.assertEqual(store.handle({"action": "status"}), {"up": {"shop": True}, "servers": {"shop": [True, False]}, "services": {}})
 
     def test_one_server_has_no_upstream(self):
         self.add()
@@ -514,6 +518,135 @@ class ProxyTest(unittest.TestCase):
         self.assertIn("Done: /store", run("rename", "shop", "store").stdout)
         self.assertIn("Removed", run("remove", "store").stdout)
         self.assertEqual((run("remove", "store").returncode, run("remove", "store").stderr), (1, "Not done: There is no route /store.\n"))
+
+
+class StreamRuleTest(unittest.TestCase):
+    """The rules, and what is written. No Nginx needed."""
+
+    state = {**store.routes.START, "services": []}
+    good = {"action": "service-add", "name": "db", "port": 15432, "servers": ["127.0.0.1:5432"], "allow": ["203.0.113.7"]}
+
+    def change(self, state, **request):
+        new = json.loads(json.dumps(state))
+        return new, store.streams.ACTIONS[request.pop("action")](new, request)
+
+    def test_written(self):
+        new, _ = self.change(self.state, **{**self.good, "protocol": "both", "allow": ["203.0.113.7", "10.1.2.3/24"]})
+        written = store.nginx.write_streams(new)
+        for line in ("listen 15432;", "listen 15432 udp;", "server 127.0.0.1:5432 max_fails=1", "allow 10.1.2.0/24;", "allow 203.0.113.7/32;", "deny all;"):
+            self.assertIn(line, written)
+        new, _ = self.change(new, action="service-edit", name="db", anyone=True, enabled=True)
+        self.assertNotIn("deny all", store.nginx.write_streams(new))
+        new, _ = self.change(new, action="service-edit", name="db", enabled=False)
+        self.assertNotIn("stream {", store.nginx.write_streams(new))
+
+    def test_refused(self):
+        for change, words in (
+            ({"port": 22}, "kept for SSH"),
+            ({"port": 443}, "kept for SSH"),
+            ({"port": 8080}, "kept for SSH"),
+            ({"port": 70000}, "whole number"),
+            ({"servers": []}, "at least one server"),
+            ({"servers": ["192.0.2.1"]}, "with its port"),
+            ({"servers": ["192.0.2.1:5; drop"]}, "without a path"),
+            ({"servers": ["a b:1"]}, "without a path"),
+            ({"allow": []}, "at least one IP address"),
+            ({"allow": ["1.2.3.4; allow all"]}, "not an IP address"),
+            ({"allow": ["fe80::1%eth0;"]}, "not an IP address"),
+            ({"protocol": "icmp"}, "TCP, UDP or both"),
+            ({"name": "a;b"}, "small letters"),
+        ):
+            with self.subTest(change), self.assertRaises(Problem) as caught:
+                self.change(self.state, **{**self.good, **change})
+            self.assertIn(words, str(caught.exception))
+        new, _ = self.change(self.state, **self.good)
+        with self.assertRaises(Problem) as caught:
+            self.change(new, **{**self.good, "name": "other"})
+        self.assertIn("uses port 15432", str(caught.exception))
+        with socket.socket() as taken:
+            taken.bind(("127.0.0.1", 0))
+            taken.listen()
+            with self.assertRaises(Problem) as caught:
+                self.change(self.state, **{**self.good, "port": taken.getsockname()[1]})
+            self.assertIn("Another program", str(caught.exception))
+
+
+def echo(kind: int) -> int:
+    """A server that says back what it got, over TCP or UDP."""
+    server = socket.socket(socket.AF_INET, kind)
+    server.bind(("127.0.0.1", 0))
+
+    def answer():
+        while True:
+            if kind == socket.SOCK_DGRAM:
+                data, sender = server.recvfrom(100)
+                server.sendto(data, sender)
+            else:
+                connection = server.accept()[0]
+                with connection:
+                    connection.sendall(connection.recv(100))
+
+    if kind == socket.SOCK_STREAM:
+        server.listen()
+    threading.Thread(target=answer, daemon=True).start()
+    return server.getsockname()[1]
+
+
+@unittest.skipUnless(NGINX and STREAM_MODULE, "Nginx has no stream module here (apt install libnginx-mod-stream)")
+class StreamTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        (FOLDER / "state").mkdir(parents=True, exist_ok=True)
+        paths = "".join(f"{kind}_temp_path {FOLDER}/tmp-{kind};" for kind in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"))
+        (FOLDER / "nginx.conf").write_text(
+            f"load_module {STREAM_MODULE}; pid {FOLDER}/pid; error_log {FOLDER}/error.log; events {{}} include {FOLDER}/stream.con[f]; "
+            f"http {{ access_log off; {paths} include {FOLDER}/portslash.conf*; }}"
+        )
+        (FOLDER / "stream-include").touch()
+        (FOLDER / "portslash.conf").write_text(f"server {{ listen 127.0.0.1:{free_port()}; }}")
+        (FOLDER / "stream.conf").unlink(missing_ok=True)
+        subprocess.run([*RUN.split()], check=True, capture_output=True)
+        store.handle({"action": "settings", "tunnel_port": free_port(), "dashboard_port": free_port()})
+
+    @classmethod
+    def tearDownClass(cls):
+        subprocess.run([*RUN.split(), "-s", "stop"], capture_output=True)
+        shutil.rmtree(FOLDER, ignore_errors=True)
+
+    def ask(self, port: int, kind: int) -> bytes:
+        with socket.socket(socket.AF_INET, kind) as visitor:
+            visitor.settimeout(3)
+            visitor.connect(("127.0.0.1", port))
+            visitor.sendall(b"hello")
+            try:
+                return visitor.recv(100)
+            except (ConnectionError, TimeoutError):
+                return b""
+
+    def test_tcp_udp_and_who_can_connect(self):
+        port = free_port()
+        servers = [f"127.0.0.1:{echo(socket.SOCK_STREAM)}", f"127.0.0.1:{free_port()}"]
+        store.handle({"action": "service-add", "name": "db", "port": port, "servers": servers, "allow": ["127.0.0.1"]})
+        time.sleep(0.5)
+        # The second server is not there: the first takes over.
+        self.assertEqual([self.ask(port, socket.SOCK_STREAM) for _ in range(4)], [b"hello"] * 4)
+        self.assertEqual(store.handle({"action": "status"})["services"]["db"], [True, False])
+        store.handle({"action": "service-edit", "name": "db", "allow": ["203.0.113.1"]})
+        time.sleep(0.5)
+        self.assertEqual(self.ask(port, socket.SOCK_STREAM), b"")
+        udp = free_port()
+        store.handle({"action": "service-add", "name": "dns", "port": udp, "protocol": "udp", "servers": [f"127.0.0.1:{echo(socket.SOCK_DGRAM)}"], "anyone": True})
+        time.sleep(0.5)
+        self.assertEqual(self.ask(udp, socket.SOCK_DGRAM), b"hello")
+        self.assertNotIn("dns", store.handle({"action": "status"})["services"])
+        backup = store.handle({"action": "export"})["file"]
+        # Over the services that are there, whose ports Nginx holds.
+        store.handle({"action": "import", "file": backup})
+        for name in ("db", "dns"):
+            store.handle({"action": "service-remove", "name": name})
+        time.sleep(0.5)
+        store.handle({"action": "import", "file": backup})
+        self.assertEqual([each["name"] for each in store.handle({"action": "list"})["services"]], ["db", "dns"])
 
 
 if __name__ == "__main__":

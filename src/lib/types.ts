@@ -72,6 +72,21 @@ export interface ProxyRoute {
 export interface RouteStatuses {
   up: Record<string, boolean>;
   servers: Record<string, boolean[]>;
+  /** Each server of a TCP or UDP service, by its name. UDP is not in it: it cannot be checked. */
+  services: Record<string, boolean[]>;
+}
+
+/** A port of this server that leads to one or more servers, over TCP or UDP. */
+export interface StreamService {
+  name: string;
+  protocol: "tcp" | "udp" | "both";
+  /** The port that people connect to. */
+  port: number;
+  /** As `host:port`. They take turns. */
+  servers: string[];
+  /** The IP addresses and ranges that can connect. Empty: anyone. */
+  allow: string[];
+  enabled: boolean;
 }
 
 /** What a route has when it says nothing else. */

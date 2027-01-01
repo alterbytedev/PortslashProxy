@@ -20,6 +20,8 @@ START = {
     # The domain below which an app can have an address of its own.
     "apps": None,
     "routes": [],
+    # TCP and UDP, see streams.py
+    "services": [],
 }
 # What came later, for a route in an older file.
 # `people`: the only accounts that get in with "login", besides admins. Empty: every account.
@@ -280,6 +282,9 @@ def save_settings(state: dict, request: dict) -> tuple[None, list[str]]:
         for server in servers(route):
             if backends.is_local(server["address"]) and server["port"] in own_ports(settings):
                 raise Problem(f"{show_name(route['name'])} uses port {server['port']} already.", "tunnel_port")
+    for service in state["services"]:
+        if service["port"] in own_ports(settings):
+            raise Problem(f"The service {service['name']} uses port {service['port']} already.", "tunnel_port")
     return None, []
 
 
@@ -308,6 +313,11 @@ def tick(state: dict, _request: dict) -> tuple[None, list[str]]:
                 server["address"] = backends.look_up(server["host"])
             except Problem:
                 pass  # The name service is away for a moment, or the machine is. The last address stays.
+    for server in (server for service in state["services"] for server in service["servers"]):
+        try:
+            server["address"] = backends.look_up(server["host"])
+        except Problem:
+            pass
     return None, []
 
 
