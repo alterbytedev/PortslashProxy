@@ -29,7 +29,7 @@ localhost:4001       ->  https://example.com/shop/
 the dashboard        ->  https://example.com/portslash
 ```
 
-![The dashboard with eight routes, where they lead, who can open them and whether they answer](./docs/images/routes.png)
+![The dashboard: web apps and TCP and UDP services, where they run, who can open them and whether they answer](./docs/images/routes.png)
 
 ## Install
 
@@ -107,6 +107,18 @@ Routes that you have already stay as they are.
 **How it works** explains routes with your own addresses:
 
 ![The guide: how a route works, the two kinds of address, and which one to pick](./docs/images/how-it-works.png)
+
+### Share the work, and reach more than web apps
+
+| Several servers that take turns | A TCP or UDP service |
+| --- | --- |
+| ![A route with three servers, and the choice to keep each visitor on the same one](./docs/images/load-balancing.png) | ![A new TCP service with its public port, the firewall note and the IP addresses that may connect](./docs/images/tcp-udp.png) |
+
+### Settings for one app
+
+| Who can open it | Advanced, with help for each setting |
+| --- | --- |
+| ![Only some people: the accounts that can open one app](./docs/images/only-some-people.png) | ![The Advanced settings of a route, with the help for one of them open](./docs/images/advanced.png) |
 
 ### Protect apps that have no sign-in
 

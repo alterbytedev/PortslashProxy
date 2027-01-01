@@ -11,6 +11,9 @@ gives each one a web address, decides who may open it, and tells you when one st
 - [See where it breaks, and how to fix it](#see-where-it-breaks-and-how-to-fix-it)
 - [Know before your visitors do](#know-before-your-visitors-do)
 - [Put a sign-in in front of any app](#put-a-sign-in-in-front-of-any-app)
+- [Share the work between several servers](#share-the-work-between-several-servers)
+- [TCP and UDP too](#tcp-and-udp-too)
+- [Nginx settings, without Nginx files](#nginx-settings-without-nginx-files)
 - [Path or subdomain, your choice](#path-or-subdomain-your-choice)
 - [Works without a public IP address](#works-without-a-public-ip-address)
 - [Everything on one screen](#everything-on-one-screen)
@@ -73,6 +76,8 @@ Add another server to a route, and they take turns. One stops? The others take o
 - "Keep each visitor on the same server" for apps that need it
 - The list shows how many are running, such as "2 of 3"
 
+![A route with three servers that take turns](./images/load-balancing.png)
+
 ## TCP and UDP too
 
 A database, DNS or a game server: give it a public port, and choose which IP addresses can connect.
@@ -80,6 +85,15 @@ A database, DNS or a game server: give it a public port, and choose which IP add
 - TCP, UDP or both, with up to 10 servers that take turns
 - Closed to all but the addresses you enter, unless you say that anyone can connect
 - With `ufw`, the port opens and closes by itself
+
+![A new TCP service with its public port, the firewall note and the allowed IP address](./images/tcp-udp.png)
+
+## Nginx settings, without Nginx files
+
+Upload size, waiting times, buffering and extra headers for each app, under **Advanced**. A **?** next to each one says
+what it does in plain words.
+
+![The Advanced settings of a route, with the help for one of them open](./images/advanced.png)
 
 ## Path or subdomain, your choice
 
@@ -105,7 +119,7 @@ or Cloudflare Tunnel. The command to run is shown, ready to copy.
 
 How many apps you have, which ones answer, which are open to everyone, and what changed lately.
 
-![The dashboard with five apps, their status, the server settings and recent activity](./images/routes.png)
+![The dashboard with the routes, how many answer, and TCP and UDP services](./images/routes.png)
 
 ## Know who changed what
 
@@ -150,7 +164,6 @@ It asks nothing, installs what is missing and prints a link to the wizard. MIT l
 
 ## Good to know
 
-- Each app can have its own upload size, waiting times, buffering and extra headers, explained in plain words.
 - TCP and UDP services have no sign-in and no web address: choose which IP addresses can connect.
 - Apps on a shared address are not isolated from each other in the browser. Only add apps you trust, or give an app its
   own address.
