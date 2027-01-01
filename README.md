@@ -2,7 +2,7 @@
 
 <img src="./docs/images/logo.svg" width="88" alt="">
 
-# portslash
+# /Portslash
 
 **A self-hosted Nginx web GUI: a reverse proxy manager that gives every app on your server its own web address.**
 
