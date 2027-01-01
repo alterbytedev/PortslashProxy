@@ -18,6 +18,9 @@ const FIELDS: Readonly<Record<string, string>> = {
   expires_in: "expires",
   keep_prefix: "keepPrefix",
   own_address: "ownAddress",
+  connect_timeout: "connectTimeout",
+  request_buffering: "requestBuffering",
+  headers: "headerName",
 };
 
 /** portslash-ctl does not run, or this dashboard may not use it. */
@@ -96,6 +99,10 @@ export function saveRoute(form: RouteForm, oldName?: string) {
     own_address: form.ownAddress,
     max_upload_mb: form.maxUploadMb ?? null,
     timeout: form.timeout ?? null,
+    connect_timeout: form.connectTimeout ?? null,
+    request_buffering: form.requestBuffering,
+    buffering: form.buffering,
+    headers: form.headerName.flatMap((name, at) => (name ? [{ name, value: form.headerValue[at] }] : [])),
     ...(form.expires !== "keep" && { expires_in: form.expires === "never" ? null : Number(form.expires) }),
   };
   return ask<Changed>(

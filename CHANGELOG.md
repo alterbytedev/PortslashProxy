@@ -13,6 +13,8 @@ The first stable release.
 - TCP and UDP services, such as a database or DNS, for the IP addresses that you choose. With `ufw`, portslash opens
   and closes the port itself.
 - A route with "Require login" can be limited to chosen people.
+- More Nginx settings per app under **Advanced**: wait to connect, buffering of uploads and answers, and extra
+  headers, each with a **?** that explains it.
 - The form says what a port needs: the lowest one Nginx can use, and what to open in the firewall.
 - The version is shown under **Settings > Server**, in `portslash status` and with `portslash --version`.
 

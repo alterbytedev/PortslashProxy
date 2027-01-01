@@ -33,8 +33,22 @@ export const routeSchema = z
     ownAddress: z.boolean(),
     maxUploadMb: z.number().int("Enter a whole number").min(1).max(100_000).optional(),
     timeout: z.number().int("Enter a whole number").min(1).max(86_400).optional(),
+    connectTimeout: z.number().int("Enter a whole number").min(1, "At least 1").max(75, "75 seconds at most").optional(),
+    requestBuffering: z.boolean(),
+    buffering: z.boolean(),
+    /** The extra headers: a name and a value with the same number belong together. Both empty counts as none. */
+    headerName: z.array(z.string().max(64).regex(/^([A-Za-z][A-Za-z0-9-]*)?$/, "A header name has letters, numbers and dashes, such as X-Api-Key")).max(20, "20 headers at most"),
+    headerValue: z.array(z.string().max(500, "A value has 500 characters at most")).max(20),
     /** Seconds from now, "never", or "keep" for what it was. */
     expires: z.string().regex(/^(keep|never|\d{1,8})$/),
+  })
+  .superRefine(({ headerName, headerValue }, context) => {
+    const wrong = headerName.some((name, at) => {
+      const value = headerValue[at] ?? "";
+      // The same as HEADER_VALUE in services/proxy/routes.py, which has the last word.
+      return (name || value) && (!name || !value.trim() || !/^(?:(?![;{}"'$\\])[ -~])+$/.test(value));
+    });
+    if (wrong) context.addIssue({ code: "custom", path: ["headerName"], message: "Each header needs a name and a value. A value cannot have a line break or ; { } \" ' $ \\" });
   })
   .refine(({ access, limited, people }) => access !== "login" || !limited || people.length > 0, {
     path: ["people"],

@@ -21,6 +21,7 @@ const domain: AppsDomain = { kind: "tunnel", domain: "example.com" };
 const shop: ProxyRoute = {
   name: "shop", backend: "http://localhost:4001", access: "login", password: null, people: [], more: [], sticky: false, keep_prefix: true, own_address: false,
   enabled: true, max_upload_mb: null, timeout: null, expires_at: null, old_names: [],
+  connect_timeout: null, request_buffering: true, buffering: false, headers: [],
 };
 
 // jsdom has no dialogs.
@@ -195,4 +196,19 @@ it("says what is needed for the port to be reached on this server", async () => 
   expect(document.body.textContent).toContain("use port 1024 or higher");
   expect(document.body.textContent).toContain("--add-port=5353/tcp");
   expect(document.body.textContent).toContain("nc -vz 203.0.113.5 5353");
+});
+
+it("starts the advanced settings of a new route as before, each with a help button", async () => {
+  await show(domain);
+  const box = (name: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+  expect([box("requestBuffering").checked, box("buffering").checked, box("connectTimeout").value]).toEqual([true, false, ""]);
+  expect(document.querySelectorAll('button[aria-label^="Help: "]')).toHaveLength(7);
+});
+
+it("keeps the advanced settings of a route", async () => {
+  await show(domain, { ...shop, buffering: true, request_buffering: false, connect_timeout: 9, headers: [{ name: "X-Api-Key", value: "k1" }] });
+  await submit();
+  const form = saveRoute.mock.calls[0][1];
+  expect([form.get("buffering"), form.get("requestBuffering"), form.get("connectTimeout")]).toEqual(["true", null, "9"]);
+  expect([form.getAll("headerName"), form.getAll("headerValue")]).toEqual([["X-Api-Key"], ["k1"]]);
 });

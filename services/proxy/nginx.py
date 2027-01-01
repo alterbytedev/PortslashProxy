@@ -67,9 +67,10 @@ def proxy(route: dict) -> str:
     every = [route, *route["more"]]
     target = upstream_name(route) if route["more"] else f"{route['address']}:{route['port']}"
     lines = [f"proxy_pass {route['scheme']}://{target}{'/' if strip else ''};"]
-    if route["more"]:
-        # A server that is gone must not keep a visitor waiting.
-        lines.append("proxy_connect_timeout 5s;")
+    # With several servers, one that is gone must not keep a visitor waiting.
+    wait = route["connect_timeout"] or (5 if route["more"] else None)
+    if wait:
+        lines.append(f"proxy_connect_timeout {wait}s;")
     if route["scheme"] == "https":
         lines += ["proxy_ssl_server_name on;", f"proxy_ssl_name {route['host'].strip('[]')};"]
     if strip:
@@ -131,6 +132,23 @@ NO_ACCESS = location(
 )
 
 
+def write_headers(headers: str) -> str:
+    """Every header that an app gets from us, the ones that protect the dashboard and the visitor included."""
+    return (
+        headers + "\n"
+        "proxy_set_header Cookie $portslash_cookie;\nproxy_set_header Authorization $portslash_authorization;\n"
+        "proxy_set_header X-Forwarded-Prefix $portslash_prefix;\nproxy_set_header X-Portslash-User $portslash_user;"
+    )
+
+
+def write_extra_headers(route: dict, headers: str) -> str:
+    """One `proxy_set_header` in a location drops all those from above it, so ours are written again with them."""
+    if not route["headers"]:
+        return ""
+    # routes.read_headers let nothing through that could leave the quotes.
+    return "\n".join([write_headers(headers), *(f'proxy_set_header {each["name"]} "{each["value"]}";' for each in route["headers"])])
+
+
 def write_passing_on(headers: str) -> str:
     """What every app gets along, and never gets."""
     return (
@@ -138,17 +156,22 @@ def write_passing_on(headers: str) -> str:
         # Else an app could ask for a service worker outside its own folder.
         "proxy_hide_header Service-Worker-Allowed;\n"
         # The dashboard cuts the tie with windows of others. With the same header, an app would stay connected to it.
-        "proxy_hide_header Cross-Origin-Opener-Policy;\n" + headers + "\n"
-        "proxy_set_header Cookie $portslash_cookie;\nproxy_set_header Authorization $portslash_authorization;\n"
-        "proxy_set_header X-Forwarded-Prefix $portslash_prefix;\nproxy_set_header X-Portslash-User $portslash_user;\n"
+        "proxy_hide_header Cross-Origin-Opener-Policy;\n" + write_headers(headers) + "\n"
         "error_page 502 504 = @portslash_app_down;"
     )
 
 
 def write_limits(route: dict, settings: dict) -> str:
-    return f"client_max_body_size {route['max_upload_mb'] or settings['max_upload_mb']}m;\n" + "\n".join(
-        f"proxy_{way}_timeout {route['timeout'] or settings['timeout']}s;" for way in ("read", "send")
-    )
+    lines = [
+        f"client_max_body_size {route['max_upload_mb'] or settings['max_upload_mb']}m;",
+        *(f"proxy_{way}_timeout {route['timeout'] or settings['timeout']}s;" for way in ("read", "send")),
+    ]
+    # Only what differs from what every app gets.
+    if route["buffering"]:
+        lines.append("proxy_buffering on;")
+    if not route["request_buffering"]:
+        lines.append("proxy_request_buffering off;")
+    return "\n".join(lines)
 
 
 def write_route(route: dict, settings: dict, passwords: str) -> str:
@@ -160,7 +183,7 @@ def write_route(route: dict, settings: dict, passwords: str) -> str:
         parts = [location(f"= /{name}", "return 404;")] if name else []
         parts.append(location(f"^~ {path}" if name else "/", "return 404;"))
     else:
-        body = (protection(route, passwords), proxy(route), write_limits(route, settings))
+        body = (protection(route, passwords), proxy(route), write_limits(route, settings), write_extra_headers(route, HEADERS))
         if not name:
             # A service worker on / would control the dashboard too.
             parts.append(location("/", "if ($http_service_worker) { return 403; }", *body))
@@ -257,7 +280,7 @@ def write_app(state: dict, route: dict, passwords: str) -> str:
         ])
         servers.append(write_app_server(
             state, host, VARIABLES, write_passing_on(headers), login or "", APP_DOWN,
-            location("/", protection(route, passwords), proxy(route), write_limits(route, state["settings"])),
+            location("/", protection(route, passwords), proxy(route), write_limits(route, state["settings"]), write_extra_headers(route, headers)),
         ))
     for old in route["old_names"]:
         servers.append(write_app_server(state, address.app_host(state["apps"], old), location("/", f"return 307 https://{host}$request_uri;")))

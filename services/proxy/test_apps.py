@@ -114,6 +114,12 @@ class AppsTest(unittest.TestCase):
         self.assertEqual(self.get("/own-401", Host=SHOP, Cookie=APP_SIGNED_IN)[2], "mine")
         self.assertEqual(self.get("/a", Host=SHOP, Cookie=APP_SIGNED_IN, RSC="1")[2]["headers"]["rsc"], "1")
 
+    def test_extra_headers_keep_the_protection(self):
+        self.add(access="login", headers=[{"name": "X-Api-Key", "value": "k1"}])
+        self.assertEqual(self.get("/a", Host=SHOP, X_Portslash_User="boss@example.com")[0], 401)
+        seen = self.get("/a", Host=SHOP, Cookie=f"a=1; {APP_SIGNED_IN}", X_Portslash_User="boss@example.com")[2]["headers"]
+        self.assertEqual((seen["x-api-key"], seen["x-portslash-user"], seen["cookie"].rstrip("; "), seen["host"]), ("k1", "ann@example.com", "a=1", SHOP))
+
     def test_only_some_people(self):
         self.add(access="login", people=["bob@example.com"])
         status, _, text = self.get("/a", Host=SHOP, Cookie=APP_SIGNED_IN, X_Portslash_Only="ann@example.com")

@@ -225,6 +225,54 @@ class ProxyTest(unittest.TestCase):
         self.assertEqual([self.get("/shop/a")[0] for _ in range(6)], [200] * 6)
         self.assertEqual(store.handle({"action": "status"}), {"up": {"shop": True}, "servers": {"shop": [True, False]}, "services": {}})
 
+    # --- Advanced settings
+
+    def test_defaults_write_nothing_of_their_own(self):
+        self.add()
+        config = (FOLDER / "portslash.conf").read_text()
+        for line in ("proxy_buffering on;", "proxy_request_buffering", "proxy_connect_timeout 60s;"):
+            self.assertNotIn(line, config)
+        self.assertEqual(config.count("proxy_set_header X-Portslash-User $portslash_user;"), 1)
+
+    def test_advanced_settings(self):
+        self.add(buffering=True, request_buffering=False, connect_timeout=9)
+        config = (FOLDER / "portslash.conf").read_text()
+        for line in ("proxy_buffering on;", "proxy_request_buffering off;", "proxy_connect_timeout 9s;"):
+            self.assertIn(line, config)
+        self.assertEqual(self.get("/shop/form", "POST", "x=1")[2]["method"], "POST")
+        for change in ({"connect_timeout": 76}, {"connect_timeout": "5"}, {"buffering": "on"}):
+            self.refused("", "edit", name="shop", **change)
+
+    def test_extra_headers_keep_the_protection(self):
+        self.add(headers=[{"name": "X-Api-Key", "value": "abc 123 #=/:,"}])
+        seen = self.get("/shop/a", Cookie="portslash.session_token=secret; mine=1", X_Portslash_User="boss@example.com", X_Api_Key="from-visitor")[2]["headers"]
+        self.assertEqual(seen["x-api-key"], "abc 123 #=/:,")
+        self.assertEqual(seen["cookie"], "mine=1")
+        self.assertNotEqual(seen.get("x-portslash-user"), "boss@example.com")
+        self.assertEqual(seen["x-forwarded-prefix"], "/shop")
+        self.assertEqual(seen["host"], f"127.0.0.1:{self.port}")
+        backup = store.handle({"action": "export"})["file"]
+        store.handle({"action": "remove", "name": "shop"})
+        self.do("import", file=backup)
+        self.assertEqual(store.handle({"action": "list"})["routes"][0]["headers"], [{"name": "X-Api-Key", "value": "abc 123 #=/:,"}])
+
+    def test_headers_that_try_something(self):
+        self.add()
+        before = (FOLDER / "portslash.conf").read_text()
+        for value in ("a\nb", "a\n", "a\r", "a;b", "a{b", "a}b", 'a"b', "a'b", "$host", "a\\", "\0", "é", "", "  ", "a" * 501, None, 5):
+            with self.subTest(value=value):
+                self.refused("value of X-Test", "edit", name="shop", headers=[{"name": "X-Test", "value": value}])
+        for name in ("X Test", "X-Test\n", "X-Test;", "X_Test", "X-Test:", "", None):
+            with self.subTest(name=name):
+                self.refused("header name", "edit", name="shop", headers=[{"name": name, "value": "a"}])
+        for name in ("Host", "COOKIE", "Authorization", "X-Forwarded-For", "x-forwarded-proto", "X-Real-IP", "X-Portslash-User", "Upgrade", "Connection", "Content-Length", "Transfer-Encoding", "Proxy-Authorization"):
+            with self.subTest(name=name):
+                self.refused("looks after", "edit", name="shop", headers=[{"name": name, "value": "a"}])
+        self.refused("twice", "edit", name="shop", headers=[{"name": "X-A", "value": "a"}, {"name": "x-a", "value": "b"}])
+        self.refused("at most", "edit", name="shop", headers=[{"name": f"X-{i}", "value": "a"} for i in range(21)])
+        self.refused("as a list", "edit", name="shop", headers="X-A: b")
+        self.assertEqual((FOLDER / "portslash.conf").read_text(), before)
+
     def test_one_server_has_no_upstream(self):
         self.add()
         self.assertNotIn("upstream portslash.", (FOLDER / "portslash.conf").read_text())

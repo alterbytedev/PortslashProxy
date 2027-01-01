@@ -15,8 +15,6 @@ import {
   Link,
   ModalActions,
   MultiCombobox,
-  NativeSelect,
-  NativeSelectOption,
   PasswordInput,
   SidePanel,
   SubmitButton,
@@ -26,8 +24,8 @@ import { apiFetch } from "@/lib/api";
 import { saveRoute, testBackend } from "@/lib/server/route-actions";
 import { getAppHost, getRouteAddress, getRouteLabel } from "@/lib/route-address";
 import type { AppsDomain, ProxyRoute, ProxySettings, RunningApp, StreamService, StreamSetup } from "@/lib/types";
-import { formatDateTime } from "@/lib/utils";
 import { routeSchema, type Access } from "@/lib/validation/route";
+import { AdvancedFields } from "./AdvancedFields";
 import { ServerFields } from "./ServerFields";
 import { ServiceFields } from "./ServiceFields";
 
@@ -36,14 +34,6 @@ const ACCESS_CHOICES: { value: Access; label: string; description: string }[] = 
   { value: "password", label: "Password", description: "Anyone who knows the username and password that you set here." },
   { value: "public", label: "Public", description: "Everyone. For websites, and apps with a sign-in of their own." },
 ];
-
-const EXPIRY = [
-  ["3600", "In 1 hour"],
-  ["7200", "In 2 hours"],
-  ["28800", "In 8 hours"],
-  ["86400", "In 1 day"],
-  ["604800", "In 7 days"],
-] as const;
 
 interface RoutePanelProps {
   open: boolean;
@@ -280,27 +270,7 @@ export function RoutePanel({ open, onClose, route, settings, apps, origin, runni
             </FormField>
           </div>
         )}
-        <Disclosure title="Advanced">
-          <div className="space-y-4 pt-2 text-foreground">
-            <FormField name="expires" label="Turn off by itself">
-              <NativeSelect defaultValue={route ? "keep" : "never"}>
-                {route && <NativeSelectOption value="keep">{route.expires_at ? `Keep: ${formatDateTime(new Date(route.expires_at * 1000))}` : "Never"}</NativeSelectOption>}
-                {(!route || route.expires_at) && <NativeSelectOption value="never">Never</NativeSelectOption>}
-                {EXPIRY.map(([value, label]) => (
-                  <NativeSelectOption key={value} value={value}>
-                    {label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </FormField>
-            <FormField name="maxUploadMb" label="Largest upload (MB)">
-              <Input inputMode="numeric" defaultValue={route?.max_upload_mb ?? undefined} placeholder={String(settings.max_upload_mb)} />
-            </FormField>
-            <FormField name="timeout" label="Longest wait for the app (seconds)">
-              <Input inputMode="numeric" defaultValue={route?.timeout ?? undefined} placeholder={String(settings.timeout)} />
-            </FormField>
-          </div>
-        </Disclosure>
+        <AdvancedFields route={route} settings={settings} severalServers={more.length > 0} />
         <ModalActions>
           <Button variant="outline" onClick={onClose}>
             Cancel

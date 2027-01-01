@@ -28,7 +28,8 @@ START = {
 # What came later, for a route in an older file.
 # `people`: the only accounts that get in with "login", besides admins. Empty: every account.
 # `more`: the servers besides the first one. `sticky`: a visitor stays on one of them.
-ROUTE_START = {"own_address": False, "people": [], "more": [], "sticky": False}
+# The last four: the defaults are what Nginx did before they could be chosen, and write nothing of their own.
+ROUTE_START = {"own_address": False, "people": [], "more": [], "sticky": False, "request_buffering": True, "buffering": False, "connect_timeout": None, "headers": []}
 MOST_SERVERS = 10
 # Both go into one header for the gate, which has a largest size.
 MOST_PEOPLE, MOST_PEOPLE_TEXT = 100, 6000
@@ -126,6 +127,41 @@ def check_servers(route: dict) -> None:
         raise Problem("The servers of a route are all http or all https.", "more")
 
 
+MOST_HEADERS = 20
+# Visible ASCII and spaces, without what means something to Nginx: ; { } " ' $ and \
+HEADER_VALUE = re.compile(r"""(?:(?![;{}"'$\\])[ -~]){1,500}""")
+# What portslash sets itself, says who the visitor is, or changes how the request is read.
+KEPT_HEADERS = {
+    "host", "connection", "upgrade", "keep-alive", "te", "trailer", "transfer-encoding", "content-length", "expect",
+    "cookie", "authorization", "x-real-ip", "forwarded",
+}  # fmt: skip
+KEPT_PREFIXES = ("x-forwarded-", "x-portslash-", "proxy-")
+
+
+def read_headers(value: object) -> list[dict]:
+    """Extra headers for the app. Written into the Nginx settings, so nothing that could end the line or start a new one."""
+    if not isinstance(value, list) or not all(isinstance(each, dict) for each in value):
+        raise Problem("Enter the headers as a list.", "headers")
+    if len(value) > MOST_HEADERS:
+        raise Problem(f"An app gets {MOST_HEADERS} extra headers at most.", "headers")
+    found, seen = [], set()
+    for each in value:
+        name, text = each.get("name"), each.get("value")
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9-]{0,63}", name):
+            raise Problem("A header name has letters, numbers and dashes, such as X-Api-Key.", "headers")
+        lower = name.lower()
+        if lower in KEPT_HEADERS or lower.startswith(KEPT_PREFIXES):
+            raise Problem(f"portslash looks after {name} itself, so it cannot be changed here.", "headers")
+        if lower in seen:
+            raise Problem(f"{name} is in the list twice.", "headers")
+        seen.add(lower)
+        # Checked before spaces are taken off, so a line break at the end is refused too.
+        if not isinstance(text, str) or not HEADER_VALUE.fullmatch(text) or not text.strip():
+            raise Problem(f"The value of {name} is empty, longer than 500 characters, or has a line break or one of ; {{ }} \" ' $ \\", "headers")
+        found.append({"name": name, "value": text.strip()})
+    return found
+
+
 def find(state: dict, value: object) -> dict:
     name = read_name(value)
     for route in state["routes"]:
@@ -198,6 +234,15 @@ def set_fields(state: dict, route: dict, request: dict) -> list[str]:
     if "timeout" in request:
         value = request["timeout"]
         route["timeout"] = None if value is None else read_number(value, "timeout", 1, 86_400)
+    for flag in ("request_buffering", "buffering"):
+        if flag in request:
+            route[flag] = read_flag(request[flag], flag)
+    if "connect_timeout" in request:
+        value = request["connect_timeout"]
+        # Nginx cannot wait much longer than this for a connection.
+        route["connect_timeout"] = None if value is None else read_number(value, "connect_timeout", 1, 75)
+    if "headers" in request:
+        route["headers"] = read_headers(request["headers"])
     if "enabled" in request:
         route["enabled"] = read_flag(request["enabled"], "enabled")
         if route["enabled"] and route["expires_at"] and route["expires_at"] <= time.time():
@@ -325,7 +370,7 @@ def tick(state: dict, _request: dict) -> tuple[None, list[str]]:
 
 def show_all(state: dict) -> dict:
     """A backup. With the scrambled passwords, or it could not put them back."""
-    keep = ("name", "backend", "access", "people", "own_address", "keep_prefix", "enabled", "max_upload_mb", "timeout", "old_names", "sticky")
+    keep = ("name", "backend", "access", "people", "own_address", "keep_prefix", "enabled", "max_upload_mb", "timeout", "old_names", "sticky", "request_buffering", "buffering", "connect_timeout", "headers")
     routes = [
         {**{key: route[key] for key in keep}, "more": [each["backend"] for each in route["more"]], "password": route["password"] and {key: route["password"][key] for key in ("user", "hash")}}
         for route in state["routes"]
@@ -355,7 +400,7 @@ def load_all(state: dict, request: dict) -> tuple[None, list[str]]:
         name = read_name(each.get("name"))
         state["routes"] = [route for route in state["routes"] if route["name"] != name]
         try:
-            fields = {key: each[key] for key in ("backend", "more", "sticky", "people", "own_address", "keep_prefix", "enabled", "max_upload_mb", "timeout") if key in each}
+            fields = {key: each[key] for key in ("backend", "more", "sticky", "people", "own_address", "keep_prefix", "enabled", "max_upload_mb", "timeout", "request_buffering", "buffering", "connect_timeout", "headers") if key in each}
             route, notes = add(state, {"name": name, "access": "public", **fields})
             route["access"] = read_access(each.get("access"))
             route["password"] = read_hash(each.get("password")) if route["access"] == "password" else None

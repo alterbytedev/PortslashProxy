@@ -53,9 +53,10 @@ export function Form<S extends z.ZodObject>({ schema, action, onSuccess, childre
     setFieldErrors(wrong);
     // Also when the field with the error is not on the screen.
     setError(controls.length > 0 ? undefined : result.error);
-    controls
-      .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))[0]
-      ?.focus();
+    const first = controls.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))[0];
+    // A field in a closed section cannot get the focus, and its message would not be seen.
+    first?.closest("details")?.setAttribute("open", "");
+    first?.focus();
   }
 
   async function submit(formData: FormData) {

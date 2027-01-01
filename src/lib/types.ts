@@ -63,6 +63,14 @@ export interface ProxyRoute {
   /** Null: the setting for all routes. */
   max_upload_mb: number | null;
   timeout: number | null;
+  /** Null: 5 seconds with several servers, else what Nginx does by itself. */
+  connect_timeout: number | null;
+  /** Nginx takes a whole upload before the app gets it. */
+  request_buffering: boolean;
+  /** Nginx takes the answer of the app faster than the visitor reads it. */
+  buffering: boolean;
+  /** Extra headers that go to the app. */
+  headers: { name: string; value: string }[];
   /** In seconds, as Unix counts. */
   expires_at: number | null;
   old_names: string[];

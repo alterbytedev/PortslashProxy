@@ -21,7 +21,7 @@ export function BackupSettings() {
 
   return (
     <SettingsSection title="Backup" description="All routes in one file. Accounts are not in it.">
-      <SettingsRow title="Download" description="Keep the file to yourself: the passwords of routes are in it, scrambled.">
+      <SettingsRow title="Download" description="Keep the file to yourself: it has the passwords of routes, scrambled, and extra headers as they are.">
         <Button
           variant="outline"
           loading={pending}
